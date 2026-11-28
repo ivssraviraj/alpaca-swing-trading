@@ -1,10 +1,15 @@
 import base64
 
+import pytest
+
 from scripts import audit_schedule as audit
 from trading_bot.calendar import schedule
 
 
-def test_five_minute_creation_windows_never_count_a_run_twice(monkeypatch):
+@pytest.mark.parametrize("state,slot_count", [("active", 3), ("disabled_manually", 2)])
+def test_five_minute_windows_never_double_count_or_extend_past_disable(
+    monkeypatch, state, slot_count
+):
     run = {
         "id": 123,
         "html_url": "https://fixture.invalid/run/123",
@@ -18,7 +23,11 @@ def test_five_minute_creation_windows_never_count_a_run_twice(monkeypatch):
 
     def fixture_api(_repository, path):
         if path == "actions/workflows/probe.yml":
-            return {"state": "active", "created_at": "2026-11-28T20:00:00Z"}
+            return {
+                "state": state,
+                "created_at": "2026-11-28T20:00:00Z",
+                "updated_at": "2026-11-28T20:11:00Z",
+            }
         if path.startswith("contents/"):
             return {"content": base64.b64encode(definition).decode()}
         if path.startswith("actions/workflows/probe.yml/runs?"):
@@ -37,14 +46,16 @@ def test_five_minute_creation_windows_never_count_a_run_twice(monkeypatch):
         {},
         False,
     )
-    assert result["expected_slots"] == 3
+    assert result["expected_slots"] == slot_count
     assert [slot["scheduled_run_creations_in_bucket"] for slot in result["slots"]] == [
         [],
         [123],
         [],
-    ]
+    ][:slot_count]
     assert result["slots"][0]["bucket_end"]["utc"] == "2026-11-28T20:07:00+00:00"
-    assert result["slots"][-1]["bucket_end"]["utc"] == "2026-11-28T20:17:00+00:00"
+    last_end = "2026-11-28T20:17:00+00:00" if state == "active" else "2026-11-28T20:12:00+00:00"
+    assert result["slots"][-1]["bucket_end"]["utc"] == last_end
+    assert result["slots"][-1]["bucket_complete"] is False
     assert result["completed_buckets_without_run_creation"] == 1
     assert result["runs"][0]["creation_to_job_seconds"] == 2
     assert result["runs"][0]["nominal_trigger_time"] is None

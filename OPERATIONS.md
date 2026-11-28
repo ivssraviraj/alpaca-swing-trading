@@ -142,6 +142,23 @@ On November 28, the original dummy was disabled and re-enabled at 14:56:26 and
 at 14:50 EST. Treat these as recovery experiments, not a proven scheduler repair.
 Do not implement catch-up trades for old slots based on a delayed cron delivery.
 
+As of 16:48:44 EST, the offset dummy had eight due slots (seven complete creation
+windows) and zero scheduled run records. The minimal five-minute dummy had 21 due
+slots (20 complete windows) and zero scheduled records, even after manual run
+`46184505776` succeeded at 15:05 EST with a three-second creation-to-job delay.
+The re-enabled heartbeat also had no new scheduled record. The temporary minimal
+probe was disabled at 16:50:30 EST; both 15-minute probes remain active for weekend
+observation. The audit stops expecting new slots after a workflow's latest disabled
+timestamp; earlier state transitions still require separate observation windows.
+
+The weekly report provides a distinct timing example. Run `46193153786`, event
+`schedule`, logged mode `weekly-report`, was created at 16:44:57 EST on November 28;
+its job started at 16:45:01 EST. That mode selects the unique Saturday cron
+`17 14 * * 6` (09:17 EST), so the creation was 7 hours 27 minutes 57 seconds after
+that expected slot. This inference uses the workflow's mode selection and its
+single Saturday schedule; it does not infer original slots for ambiguous recurring
+scan events. Exact internal delay/drop reasons require GitHub's scheduler records.
+
 ## Entry freeze and exit management
 
 `KILL_SWITCH=true` blocks new entries. Keep `paper-execute`, paper credentials and

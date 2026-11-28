@@ -132,11 +132,16 @@ def audit_workflow(repository, filename, revision, start, end, bounds, include_l
     content = api(repository, f"contents/.github/workflows/{filename}?ref={revision}")
     definition = yaml.load(base64.b64decode(content["content"]), Loader=yaml.BaseLoader)
     begin = max(start, instant(metadata["created_at"]))
+    expected_end = end
+    if metadata["state"] != "active":
+        # Do not report future missing slots after a deliberately stopped probe.
+        # Earlier enable/disable transitions still require separate audit windows.
+        expected_end = min(end, instant(metadata["updated_at"]))
     engine = filename == "swing-scan.yml"
     expected = expected_minutes(
         definition["on"].get("schedule", []),
         begin,
-        end + timedelta(minutes=15),
+        expected_end + timedelta(minutes=15),
         bounds if engine else None,
     )
     runs = []
@@ -183,7 +188,7 @@ def audit_workflow(repository, filename, revision, start, end, bounds, include_l
         actual.append(item)
     slots = []
     for index, due in enumerate(expected):
-        if due > end:
+        if due > expected_end:
             break
         close = due + timedelta(minutes=15)
         if index + 1 < len(expected):
@@ -199,13 +204,14 @@ def audit_workflow(repository, filename, revision, start, end, bounds, include_l
             {
                 **stamp(due),
                 "bucket_end": stamp(close),
-                "bucket_complete": end >= close,
+                "bucket_complete": expected_end >= close,
                 "scheduled_run_creations_in_bucket": ids,
             }
         )
     return {
         "workflow": filename,
         "state": metadata["state"],
+        "expected_through": stamp(expected_end),
         "cron": definition["on"].get("schedule", []),
         "expected_regular_session_only": engine,
         "expected_slots": len(slots),
