@@ -9,7 +9,7 @@ scheduled = set()
 probes = {
     "scheduler-heartbeat.yml": "1,16,31,46 * * * *",
     "scheduler-offset-probe.yml": "7,22,37,52 * * * *",
-    "scheduler-minimal-probe.yml": "2/5 * * * *",
+    "scheduler-minimal-probe.yml": "7,22,37,52 * * * *",
 }
 for path in files:
     workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
@@ -18,13 +18,16 @@ for path in files:
     if "schedule" in triggers:
         scheduled.add(path.name)
         if path.name in probes:
-            assert triggers["schedule"] == [{"cron": probes[path.name]}]
-            assert set(triggers) == {"schedule", "workflow_dispatch", "push"}
-            assert triggers["push"] == {
-                "branches": ["main"],
-                "paths": [str(path)],
-            }
             minimal = path.name == "scheduler-minimal-probe.yml"
+            assert triggers["schedule"] == [{"cron": probes[path.name]}]
+            expected_triggers = {"schedule", "workflow_dispatch"}
+            if not minimal:
+                expected_triggers.add("push")
+                assert triggers["push"] == {
+                    "branches": ["main"],
+                    "paths": [str(path)],
+                }
+            assert set(triggers) == expected_triggers
             assert workflow["permissions"] == (
                 {"contents": "read"} if minimal else {"contents": "read", "actions": "read"}
             )

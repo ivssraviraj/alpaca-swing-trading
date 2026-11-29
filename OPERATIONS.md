@@ -68,6 +68,13 @@ artifacts still contain account/trade information and should remain private.
 
 ## Testing GitHub scheduler delivery
 
+Current manual test: open **Scheduler Minimal Probe**, select **Run workflow → main**,
+and inspect **Scheduler minimal probe → Print diagnostic log**. The single JSON log
+must contain `message: DUMMY_OK` and `event: workflow_dispatch`. Its current cron is
+`7,22,37,52 * * * *` (all days); a later automatic run must say `event: schedule` and
+include that cron expression. This test has no push trigger and executes no trading code.
+The five-minute-probe observations below describe the earlier diagnostic configuration.
+
 `Scheduler Heartbeat` runs at UTC minutes `01,16,31,46` every hour, including
 weekends and exchange holidays. It also runs immediately when its own workflow
 file is pushed to `main`, and supports manual dispatch. No initial manual run is
@@ -79,11 +86,11 @@ as the first probe. This compares a fresh schedule away from the hour boundary
 with the original schedule. Neither probe invokes the engine. Cloudflare setup was
 deferred on 2026-11-28 at the user's request; native scheduling remains authoritative.
 
-`Scheduler Minimal Probe` is a temporary five-minute test at minutes `02,07,12,...,57`.
+`Scheduler Minimal Probe` was initially a five-minute test at minutes `02,07,12,...,57`.
 It only prints the event, run ID, revision and clock time. It makes no API calls,
 uses no tokens or secrets and has no checkout, environment or concurrency setting.
-Use the API auditor to retrieve its creation/job timestamps. Disable this higher
-frequency probe after the bounded diagnostic session.
+Use the API auditor to retrieve its creation/job timestamps. Its five-minute test
+was stopped; the current manual test above uses a 15-minute schedule.
 
 The probe uses only Python's standard library and read-only GitHub Actions metadata.
 It has no checkout, package installation, paper environment, trading credentials,

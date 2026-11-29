@@ -2,13 +2,9 @@ name: Scheduler Minimal Probe
 run-name: Scheduler minimal probe · ${{ github.event_name }} · ${{ github.run_number }}
 on:
   schedule:
-    # Temporary five-minute diagnostic, offset from the full hour. UTC, all days.
-    - cron: '2/5 * * * *'
+    # Every 15 minutes, including weekends. UTC.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/scheduler-minimal-probe.yml
 permissions:
   contents: read
 jobs:
@@ -17,18 +13,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Print event receipt only
+      - name: Print diagnostic log
         run: |
           python3 - <<'PY'
           import json
           import os
           from datetime import datetime, timezone
+          from pathlib import Path
           from zoneinfo import ZoneInfo
 
           now = datetime.now(timezone.utc)
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
           print(json.dumps({
+              "message": "DUMMY_OK",
               "event": os.environ["GITHUB_EVENT_NAME"],
+              "cron": event.get("schedule"),
               "run_id": os.environ["GITHUB_RUN_ID"],
+              "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "branch": os.environ["GITHUB_REF_NAME"],
+              "actor": os.environ["GITHUB_ACTOR"],
               "revision": os.environ["GITHUB_SHA"],
               "observed_at_utc": now.isoformat(),
               "observed_at_new_york": now.astimezone(ZoneInfo("America/New_York")).isoformat(),
