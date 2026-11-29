@@ -1,0 +1,47 @@
+name: Cloudflare Scheduler Probe
+run-name: Cloudflare probe · ${{ inputs.scheduled_for }}
+on:
+  workflow_dispatch:
+    inputs:
+      scheduled_for:
+        description: Original Cloudflare slot timestamp (ISO 8601 with timezone)
+        required: true
+        type: string
+permissions:
+  contents: read
+# No checkout, environment, broker secrets, or application execution.
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Record dummy slot
+        env:
+          SCHEDULED_FOR: ${{ inputs.scheduled_for }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
+
+          due = datetime.fromisoformat(os.environ["SCHEDULED_FOR"].replace("Z", "+00:00"))
+          if due.tzinfo is None:
+              raise SystemExit("scheduled_for must include a timezone")
+          due = due.astimezone(timezone.utc)
+          now = datetime.now(timezone.utc)
+          receipt = {
+              "message": "DUMMY_OK",
+              "event": os.environ["GITHUB_EVENT_NAME"],
+              "scheduled_for": due.isoformat(),
+              "scheduled_for_new_york": due.astimezone(ZoneInfo("America/New_York")).isoformat(),
+              "observed_at_utc": now.isoformat(),
+              "slot_to_probe_seconds": (now - due).total_seconds(),
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "revision": os.environ["GITHUB_SHA"],
+          }
+          print(json.dumps(receipt, sort_keys=True))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as handle:
+              handle.write("## Cloudflare dummy receipt\n\n```json\n")
+              handle.write(json.dumps(receipt, indent=2) + "\n```\n")
+          PY

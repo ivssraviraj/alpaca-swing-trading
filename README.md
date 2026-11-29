@@ -74,6 +74,16 @@ credentials enabled for exit management**. Turning execution off makes every mod
 read-only; existing broker GTC exits remain hosted at Alpaca, but the application
 cannot repair or time-exit positions in read-only mode. See [OPERATIONS.md](OPERATIONS.md).
 
+## Preferred scheduler: Cloudflare
+
+Use **Cloudflare Workers Cron + D1** to dispatch the scanner on GitHub Actions.
+The [setup and cutover guide](infra/scheduler/README.md) covers the free account,
+credentials, two consecutive weekend dummy slots, and then `observe` activation.
+The Worker ships disabled in `probe` mode; deployment and the live test are still
+pending. Native scanning remains the temporary fallback until explicit cutover.
+The Saturday report stays on GitHub cron. Durable duplicate/stale-slot guards remain
+in the engine; Cloudflare does not eliminate GitHub API or runner-queue delays.
+
 ## Scope and limits
 
 The dynamic universe defaults to 100 names and can request 1,000. IEX volumes and
@@ -104,6 +114,7 @@ cancellation races, and broker outages remain important external acceptance test
 - [BACKTEST_REPORT.md](BACKTEST_REPORT.md): executed research and limitations
 - [TEST_REPORT.md](TEST_REPORT.md): commands and actual validation results
 - [DEPLOYMENT.md](DEPLOYMENT.md): one commit/push and post-push checks
+- [Cloudflare scheduler](infra/scheduler/README.md): preferred clock, free setup, dummy verification and observe cutover
 - [ACCEPTANCE.md](ACCEPTANCE.md): implemented, externally blocked, and deferred items
 
 The original `strategy.py`, `replay.py`, and `data_audit.py` remain available for

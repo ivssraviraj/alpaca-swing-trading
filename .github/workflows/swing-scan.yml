@@ -17,6 +17,9 @@ on:
         type: string
         default: ''
   schedule:
+    # Native fallback during Cloudflare setup. After probe verification, set the
+    # paper environment's SCHEDULER_AUTHORITY=external; native scans then skip.
+    # The Saturday report stays on GitHub cron in either configuration.
     - cron: '3,18,33,48 13-22 * * 1-5'
     - cron: '17 14 * * 6'
 permissions:
@@ -62,6 +65,7 @@ jobs:
       ALERT_WEBHOOK_KIND: ${{ vars.ALERT_WEBHOOK_KIND || 'discord' }}
       REPLAY_DAYS: ${{ inputs.replay_days || '100' }}
       SCHEDULED_FOR: ${{ inputs.scheduled_for || '' }}
+      # Cloudflare is preferred; activation is explicit after the dummy test.
       SCHEDULER_AUTHORITY: ${{ vars.SCHEDULER_AUTHORITY || 'native' }}
       EXTERNAL_SCHEDULER_MODE: ${{ vars.EXTERNAL_SCHEDULER_MODE || 'observe' }}
       SCHEDULER_RECEIPT_URL: ${{ vars.SCHEDULER_RECEIPT_URL || '' }}

@@ -68,7 +68,13 @@ artifacts still contain account/trade information and should remain private.
 
 ## Testing GitHub scheduler delivery
 
-Current manual test: open **Scheduler Minimal Probe**, select **Run workflow → main**,
+**Current preference (2026-11-29): Cloudflare Workers Cron + D1.** Follow the
+[deployment and verification guide](infra/scheduler/README.md). Source is restored;
+account setup, deployment, two weekend dummy slots, and observe cutover are pending.
+The native diagnostics below are retained for comparison and rollback. Disable the
+three native probe workflows after verification; keep the Swing Engine enabled.
+
+Native diagnostic manual test: open **Scheduler Minimal Probe**, select **Run workflow → main**,
 and inspect **Scheduler minimal probe → Print diagnostic log**. The single JSON log
 must contain `message: DUMMY_OK` and `event: workflow_dispatch`. Its current cron is
 `7,22,37,52 * * * *` (all days); a later automatic run must say `event: schedule` and
@@ -84,7 +90,8 @@ required to activate a schedule on the default branch.
 also all day including weekends. It has the same isolation and timestamp receipt
 as the first probe. This compares a fresh schedule away from the hour boundary
 with the original schedule. Neither probe invokes the engine. Cloudflare setup was
-deferred on 2026-11-28 at the user's request; native scheduling remains authoritative.
+deferred on 2026-11-28; that preference was superseded on 2026-11-29. Native scheduling
+remains active only until explicit external cutover.
 
 `Scheduler Minimal Probe` was initially a five-minute test at minutes `02,07,12,...,57`.
 It only prints the event, run ID, revision and clock time. It makes no API calls,
@@ -221,11 +228,13 @@ as FAILED, never successful persistence. The actual sheet was not accessed in th
 
 ## Operational limitations requiring validation
 
-Native GitHub scheduling is the selected setup. No external clock is configured.
-The existing concurrency lock prevents overlapping execution but does not prevent
-sequential duplicate native invocations. The optional explicit-slot admission code
-only applies when `SCHEDULER_AUTHORITY=external`; it is inactive in the native setup.
-Do not claim native per-slot deduplication has been established by these diagnostics.
+Cloudflare is the preferred clock; its source is prepared but live deployment is
+pending. Native GitHub scanning remains the temporary fallback until the staged
+cutover. The existing concurrency lock prevents overlapping execution but does not
+prevent sequential duplicate native invocations. Explicit-slot admission applies
+when `SCHEDULER_AUTHORITY=external`, using durable PostgreSQL claims and a three-minute
+deadline. No automatic fallback occurs after cutover. Do not claim native per-slot
+deduplication or deployed Cloudflare reliability from offline tests alone.
 
 GitHub cron can delay, drop or terminate runs. Broker GTC exits work independently,
 but a partially filled bracket can leave a protection gap until recovery. A crash

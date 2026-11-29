@@ -6,6 +6,22 @@ on:
 permissions:
   contents: read
 jobs:
+  cloudflare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: infra/scheduler
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: infra/scheduler/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
   offline:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -1,7 +1,10 @@
-# One consolidated GitHub update
+# Deployment and scheduler setup
 
-No push, commit, deployment or remote settings change was performed by this task.
-The repository is prepared for one local review and your final commit/push.
+**Cloudflare is the preferred scanner scheduler.** Follow the
+[Cloudflare setup guide](infra/scheduler/README.md) for the free account, disabled
+deployment, weekend dummy verification and explicit observe cutover. A push to
+`main` validates the Worker but does not deploy or activate it. Native scans remain
+the temporary fallback until that cutover; the Saturday report stays on GitHub cron.
 
 ## One-time settings
 
@@ -62,10 +65,13 @@ python -m mypy
 python -m pytest
 python scripts/check_workflows.py
 python scripts/secret_scan.py
+npm --prefix infra/scheduler ci
+npm --prefix infra/scheduler test
+npm --prefix infra/scheduler run check
 git diff --check
 git status --short
 git add .github .gitignore .env.example .python-version pyproject.toml requirements.txt requirements.lock \
-  engine.py strategy.py replay.py data_audit.py test_connection.py trading_bot tests scripts \
+  engine.py strategy.py replay.py data_audit.py test_connection.py trading_bot tests scripts infra/scheduler \
   README.md ARCHITECTURE.md STRATEGY.md CONFIGURATION.md OPERATIONS.md \
   TEST_REPORT.md BACKTEST_REPORT.md DEPLOYMENT.md ACCEPTANCE.md IMPLEMENTATION_PLAN.md FUTURE_ENHANCEMENTS.md
 git diff --cached --check
@@ -81,7 +87,8 @@ synthetic fixtures only. Existing `.idea/.gitignore` is left as it was.
 ## Post-push checks
 
 1. **Validate Swing Code** runs on push/PR. It has no brokerage secrets, runs offline
-   tests/static checks and synthetic replay, and cannot trigger an order workflow.
+   tests/static checks, synthetic replay, Worker tests and a Wrangler deployment dry
+   run, and cannot trigger an order workflow. Node.js 24+ is needed for Worker tests.
 2. Run **Alpaca Connection Test** manually. Expect a PAPER account status and nonempty
    configured-feed bar count. It is read-only. Missing credentials should fail BLOCKED.
 3. Run **Alpaca Swing Engine → observe** manually with execution disabled. Inspect
@@ -95,10 +102,15 @@ synthetic fixtures only. Existing `.idea/.gitignore` is left as it was.
 6. Verify the Saturday report/destination separately. Sheet synchronization requires
    the dedicated tab schema and authorized service account. No ChatGPT task is invoked.
 
-There is exactly one scheduled trading workflow, `swing-scan.yml`. It covers weekdays
-at roughly 15-minute UTC intervals spanning EST/EDT sessions and a Saturday summary.
-Python decides session eligibility, including early closes. `cancel-in-progress:false`
+There is exactly one trading executor workflow, `swing-scan.yml`. After cutover,
+Cloudflare supplies original session-slot timestamps via `workflow_dispatch` in
+observe mode. Its NYSE calendar accounts for DST, holidays and early closes. Native
+scan events skip before broker calls when `SCHEDULER_AUTHORITY=external`; native cron
+remains available for explicit rollback and the Saturday summary. `cancel-in-progress:false`
 and a shared concurrency group prevent competing scheduled executions; PostgreSQL
 is the cross-process safeguard. A kill switch does not switch scheduled execution
 into observation, preserving authorized exit management. GitHub cron is best-effort,
-not an execution SLA. No push event can directly place orders.
+not an execution SLA. Cloudflare also depends on GitHub API/runner availability.
+External observe requires persistent PostgreSQL even with AI disabled; the engine
+claims each original slot durably and rejects stale or duplicate work. No push event
+can directly place orders.

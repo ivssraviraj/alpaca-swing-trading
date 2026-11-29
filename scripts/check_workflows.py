@@ -20,13 +20,11 @@ for path in files:
         if path.name in probes:
             minimal = path.name == "scheduler-minimal-probe.yml"
             assert triggers["schedule"] == [{"cron": probes[path.name]}]
-            expected_triggers = {"schedule", "workflow_dispatch"}
-            if not minimal:
-                expected_triggers.add("push")
-                assert triggers["push"] == {
-                    "branches": ["main"],
-                    "paths": [str(path)],
-                }
+            expected_triggers = {"schedule", "workflow_dispatch", "push"}
+            assert triggers["push"] == {
+                "branches": ["main"],
+                "paths": [str(path)],
+            }
             assert set(triggers) == expected_triggers
             assert workflow["permissions"] == (
                 {"contents": "read"} if minimal else {"contents": "read", "actions": "read"}
@@ -48,6 +46,20 @@ for path in files:
             assert "push" not in triggers and "pull_request" not in triggers
             assert workflow["concurrency"]["cancel-in-progress"] == "false"
             assert workflow["jobs"]["run"]["env"]["PAPER_ORDERS_ENABLED"].endswith("|| 'false' }}")
+    if path.name == "cloudflare-probe.yml":
+        assert set(triggers) == {"workflow_dispatch"}
+        assert triggers["workflow_dispatch"]["inputs"]["scheduled_for"]["required"] == "true"
+        assert workflow["permissions"] == {"contents": "read"}
+        assert "concurrency" not in workflow and "env" not in workflow
+        assert set(workflow["jobs"]) == {"probe"}
+        job = workflow["jobs"]["probe"]
+        assert "environment" not in job and "env" not in job
+        assert job["timeout-minutes"] == "2"
+        assert all("uses" not in step for step in job["steps"])
+        assert not any(
+            forbidden in path.read_text()
+            for forbidden in ("secrets.", "trading_bot", "engine.py", "pip install")
+        )
     assert all(
         step.get("run", "").find("git push") < 0
         for job in workflow["jobs"].values()
@@ -56,5 +68,5 @@ for path in files:
 assert scheduled == {"swing-scan.yml", *probes}, scheduled
 print(
     f"PASS: {len(files)} workflow YAML files; one scheduled executor plus {len(probes)} read-only probes; "
-    "no order mode on push"
+    "one dispatch-only Cloudflare probe; no order mode on push"
 )
