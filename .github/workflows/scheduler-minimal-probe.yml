@@ -5,6 +5,11 @@ on:
     # Every 15 minutes, including weekends. UTC.
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+  # A workflow-file push both validates the probe and refreshes the default-branch version.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/scheduler-minimal-probe.yml
 permissions:
   contents: read
 jobs:
