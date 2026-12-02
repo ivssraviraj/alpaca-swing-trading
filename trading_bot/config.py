@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     batch_size: int = Field(50, ge=1, le=200)
     request_interval_seconds: float = Field(0.35, ge=0)
     request_timeout_seconds: float = Field(15, gt=0, le=60)
+    ai_request_timeout_seconds: float = Field(45, gt=0, le=60)
     data_feed: Literal["iex", "sip"] = "iex"
     iex_execution_ack: str = ""
     shortlist_size: int = Field(5, ge=5, le=20)

@@ -54,6 +54,7 @@ notes = {
     "batch_size": "Symbols per market-data request batch.",
     "request_interval_seconds": "Minimum interval per provider client; calls are sequential.",
     "request_timeout_seconds": "Bounded provider request timeout.",
+    "ai_request_timeout_seconds": "Bounded candidate AI review request timeout.",
     "data_feed": "iex or sip; no silent fallback.",
     "iex_execution_ack": "IEX execution requires I_ACCEPT_IEX_LIMITATIONS.",
     "shortlist_size": "Maximum distinct symbols receiving candidate AI review; minimum configurable 5.",

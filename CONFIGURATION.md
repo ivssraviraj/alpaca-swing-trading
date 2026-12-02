@@ -52,6 +52,8 @@ Malformed typed values and unsafe endpoints fail closed. Run `python -m trading_
 | `BATCH_SIZE` | `50` | Symbols per market-data request batch. |
 | `REQUEST_INTERVAL_SECONDS` | `0.35` | Minimum interval per provider client; calls are sequential. |
 | `REQUEST_TIMEOUT_SECONDS` | `15` | Bounded provider request timeout. |
+| `AI_REQUEST_TIMEOUT_SECONDS` | `45` | Bounded candidate AI review request timeout. |
+
 | `DATA_FEED` | `"iex"` | iex or sip; no silent fallback. |
 | `IEX_EXECUTION_ACK` | `""` | IEX execution requires I_ACCEPT_IEX_LIMITATIONS. |
 | `SHORTLIST_SIZE` | `5` | Maximum distinct symbols receiving candidate AI review; minimum configurable 5. |

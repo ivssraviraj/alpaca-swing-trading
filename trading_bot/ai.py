@@ -158,7 +158,7 @@ class AIService:
             self.client = OpenAI(
                 api_key=self.cfg.openai_api_key.get_secret_value(),
                 base_url="https://api.openai.com/v1",
-                timeout=self.cfg.request_timeout_seconds,
+                timeout=self.cfg.ai_request_timeout_seconds,
                 max_retries=0,
             )
         # UTF-8 bytes conservatively upper-bound input token count; include schema overhead.
