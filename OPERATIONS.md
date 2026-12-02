@@ -276,3 +276,5 @@ protective legs, cancellation, partial fills and final owned quantity at Alpaca.
 Never point any command at a live endpoint; configuration rejects it.
 
 The default sector map uses the [iShares IVV holdings snapshot](https://www.ishares.com/us/products/239726/ishares-core-s-p-500-etf/latest-holdings.csv) dated December 1, 2026. Use `SECTOR_MAP_PATH` for broader coverage or a newer verified map.
+
+The bundled map also includes U.S. equities from the [iShares ITOT holdings snapshot](https://www.ishares.com/us/products/239724/ishares-core-s-p-total-us-stock-market-etf/latest-holdings.csv) dated November 30, 2026. IVV takes precedence on overlap. Funds without an explicit concentration classification stay in the shared UNKNOWN bucket. Do not assign a broad fund a single equity sector from its name or its largest holding.
