@@ -274,3 +274,5 @@ evidence, AI, calendar and risk requirements. A high-priced symbol or absent val
 setup means **no order**. It does not manufacture a test trade. Inspect entry fill,
 protective legs, cancellation, partial fills and final owned quantity at Alpaca.
 Never point any command at a live endpoint; configuration rejects it.
+
+The default sector map uses the [iShares IVV holdings snapshot](https://www.ishares.com/us/products/239726/ishares-core-s-p-500-etf/latest-holdings.csv) dated December 1, 2026. Use `SECTOR_MAP_PATH` for broader coverage or a newer verified map.

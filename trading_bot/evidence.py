@@ -34,7 +34,7 @@ class EvidenceService:
         )
 
     @traced("evidence.news")
-    def news(self, symbol, now):
+    def news(self, symbol, now, *, allow_empty=False):
         emit("news_requested", symbol=symbol, as_of=now, max_age_hours=self.cfg.news_max_age_hours)
         response = read_call(
             self.client.get_news,
@@ -73,6 +73,8 @@ class EvidenceService:
             matching_items=len(result),
             newest_published_at=result[0].published_at if result else None,
         )
+        if not result and allow_empty:
+            return []
         validate_news(result, symbol, now, self.cfg.news_max_age_hours)
         result = result[:8]
         self.store.audit(

@@ -50,11 +50,12 @@ class Universe:
 
     @traced("universe.build")
     def build(self, now):
-        sectors = (
-            json.loads(Path(self.cfg.sector_map_path).read_text())
+        sector_path = (
+            Path(self.cfg.sector_map_path)
             if self.cfg.sector_map_path
-            else {}
+            else Path(__file__).with_name("sector_map.json")
         )
+        sectors = json.loads(sector_path.read_text())
         if not isinstance(sectors, dict) or any(
             not isinstance(k, str) or not isinstance(v, str) or not v.strip()
             for k, v in sectors.items()

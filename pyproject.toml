@@ -24,6 +24,9 @@ trading-bot = "trading_bot.cli:main"
 packages = ["trading_bot"]
 py-modules = ["strategy", "replay", "data_audit", "engine"]
 
+[tool.setuptools.package-data]
+trading_bot = ["sector_map.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"

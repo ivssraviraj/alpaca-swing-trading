@@ -101,7 +101,7 @@ class Pipeline:
                     "unknown_count": len(unknown),
                     "symbols": unknown,
                     "reason": "Unclassified symbols share the UNKNOWN concentration bucket",
-                    "sector_map_configured": bool(self.cfg.sector_map_path),
+                    "sector_map_source": "custom" if self.cfg.sector_map_path else "bundled",
                 },
                 now,
             )
@@ -131,7 +131,11 @@ class Pipeline:
         )
         for symbol in discovery[: self.cfg.event_discovery_limit]:
             try:
-                events.extend(news_events(self.evidence.news(symbol, now)))
+                articles = self.evidence.news(symbol, now, allow_empty=True)
+                if articles:
+                    events.extend(news_events(articles))
+                else:
+                    self.store.audit("event_news_empty", {"symbol": symbol}, now)
             except Exception as exc:
                 self.store.audit(
                     "event_evidence_missing", {"symbol": symbol, **error_details(exc)}, now

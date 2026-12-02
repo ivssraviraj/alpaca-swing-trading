@@ -137,7 +137,7 @@ class FakeEvidence:
         self.calls = 0
         self.changed = False
 
-    def news(self, symbol, now):
+    def news(self, symbol, now, *, allow_empty=False):
         self.calls += 1
         if self.fail:
             raise self.fail
