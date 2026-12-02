@@ -158,7 +158,7 @@ workflow, engine, or GitHub status errors. `/status` requires the monitoring tok
 
 ## Guards and recovery
 
-- The Worker supports only `probe` and `observe`; it cannot dispatch `paper-execute`.
+- The Worker supports `probe`, `observe`, and `paper-execute`. Scheduled paper execution requires the explicit Worker target `paper-execute`, external scheduler authority, the matching GitHub `EXTERNAL_SCHEDULER_MODE`, and all engine execution gates. Keep the paper target inactive until the bounded paper lifecycle test passes.
 - D1 records expected slots and atomically reserves each attempt before dispatch.
   At most two attempts use the same original timestamp within three minutes.
 - The engine's durable PostgreSQL claim is independent of mode, source, retry and

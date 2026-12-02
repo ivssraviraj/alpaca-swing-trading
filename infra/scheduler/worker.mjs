@@ -4,7 +4,7 @@ const REPO = 'ivssraviraj/alpaca-swing-trading';
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const WINDOW = 3 * MINUTE;
-const WORKFLOWS = { probe: 'cloudflare-probe.yml', observe: 'swing-scan.yml' };
+const WORKFLOWS = { probe: 'cloudflare-probe.yml', observe: 'swing-scan.yml', 'paper-execute': 'swing-scan.yml' };
 const iso = (ms) => new Date(ms).toISOString();
 // Reuse the formatter when rendering a day's slots within the Free CPU budget.
 const nyFormatter = new Intl.DateTimeFormat('en-US', {
@@ -25,7 +25,7 @@ export function expectedSlots(target, from, through) {
   const result = [];
   for (let day = Math.floor(from / DAY) * DAY; day <= through; day += DAY) {
     const date = iso(day).slice(0, 10);
-    if (target === 'observe' && (date < calendar.valid_from || date > calendar.valid_through)) {
+    if (target !== 'probe' && (date < calendar.valid_from || date > calendar.valid_through)) {
       throw Error('Exchange calendar expired or unavailable');
     }
     const bounds = target === 'probe' ? [day - 2 * MINUTE, day + DAY] : calendar.sessions[date];
@@ -55,7 +55,7 @@ export function classification(row, now) {
   if (!row.run_id) return now >= row.deadline ? 'MISSING_RUN_RECORD' : 'AWAITING_RUN';
   if (row.conclusion && row.conclusion !== 'success') return 'WORKFLOW_FAILED';
   if (!row.job_started_at) return now >= row.deadline ? 'QUEUE_DEADLINE_MISSED' : 'QUEUED';
-  if (row.target === 'observe' && Date.parse(row.job_started_at) >= row.deadline) return 'QUEUE_DEADLINE_MISSED';
+  if (row.target !== 'probe' && Date.parse(row.job_started_at) >= row.deadline) return 'QUEUE_DEADLINE_MISSED';
   if (row.target === 'probe') return row.conclusion === 'success' ? 'PROBE_SUCCESS' : 'PROBE_STARTED';
   return row.conclusion ? 'NO_ENGINE_RECEIPT' : 'JOB_STARTED';
 }
@@ -96,7 +96,7 @@ async function dispatch(env, slot, nominal, now) {
     .bind(now + MINUTE, slot.slot_key, now).run();
   if (claim.meta.changes !== 1) return;
   try {
-    const inputs = { scheduled_for: iso(slot.due), ...(slot.target === 'observe' ? { mode: 'observe' } : {}) };
+    const inputs = { scheduled_for: iso(slot.due), ...(slot.target !== 'probe' ? { mode: slot.target } : {}) };
     const result = await github(env, `actions/workflows/${WORKFLOWS[slot.target]}/dispatches`,
       { ref: 'main', inputs });
     if (!result.workflow_run_id) throw Error('MISSING_DISPATCH_RUN_ID');
@@ -190,6 +190,8 @@ export async function handleRequest(request, env, now = Date.now()) {
     if (raw.length > 4096) return json({ error: 'too_large' }, 413);
     let receipt;
     try { receipt = JSON.parse(raw); } catch { return json({ error: 'invalid_json' }, 400); }
+    const target = receipt.mode ?? 'observe'; // Older observe receipts did not carry a mode.
+    if (!['observe', 'paper-execute'].includes(target)) return json({ error: 'invalid_mode' }, 400);
     const due = Date.parse(receipt.scheduled_for);
     if (!Number.isFinite(due) || !/^\d+$/.test(String(receipt.github_run_id)) ||
       !['STARTED', 'COMPLETED'].includes(receipt.status)) return json({ error: 'invalid_receipt' }, 400);
@@ -200,10 +202,10 @@ export async function handleRequest(request, env, now = Date.now()) {
       WHERE slot_key=?3 AND (receipt IS NULL OR
         (json_extract(receipt,'$.status')!='COMPLETED' AND
          json_extract(receipt,'$.github_run_id')=?2))`)
-      .bind(raw, String(receipt.github_run_id), key('observe', due)).run();
+      .bind(raw, String(receipt.github_run_id), key(target, due)).run();
     if (result.meta.changes === 0) {
       const existing = await env.DB.prepare('SELECT receipt FROM slots WHERE slot_key=?1')
-        .bind(key('observe', due)).first();
+        .bind(key(target, due)).first();
       if (!existing) return json({ error: 'unknown_slot' }, 404);
     }
     return json({ accepted: true });

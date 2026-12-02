@@ -19,6 +19,7 @@ class ScheduledSlot:
     scheduled_for: datetime
     deadline: datetime
     run_id: str
+    mode: str = "observe"
 
 
 def scheduled_request(mode, environ, now):
@@ -64,6 +65,7 @@ def scheduled_request(mode, environ, now):
         scheduled_for=due,
         deadline=deadline,
         run_id=environ.get("GITHUB_RUN_ID", "local"),
+        mode=mode,
     ), None
 
 
@@ -81,6 +83,7 @@ def claim_slot(store, slot, now, *, durable_required=False):
         "github_run_id": slot.run_id,
         "engine_started_at": now.isoformat(),
         "status": "STARTED",
+        "mode": slot.mode,
     }
     result = store.execute(
         "INSERT INTO kv(key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING",

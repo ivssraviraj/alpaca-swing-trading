@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { expectedSlots, eligible, classification, handleRequest, settings, tick } from './worker.mjs';
+import { expectedSlots, eligible, classification, handleRequest, tick } from './worker.mjs';
 
 const time = (s) => Date.parse(s);
 const originalFetch = globalThis.fetch, originalNow = Date.now;
@@ -108,13 +108,12 @@ test('disabled setup makes no dispatch or database changes', async () => {
   assert.equal(db.prepare('SELECT count(*) AS n FROM slots').get().n, 0);
 });
 
-test('committed configuration is disabled and cannot dispatch paper execution', async () => {
+test('local configuration defaults to disabled probe', async () => {
   const config = JSON.parse(readFileSync(new URL('./wrangler.jsonc', import.meta.url), 'utf8'));
   assert.equal(config.vars.ENABLED, 'false');
   assert.equal(config.vars.TARGET, 'probe');
   await tick({ scheduledTime: now }, { ...env, ...config.vars });
   assert.equal(posts.length, 0);
-  assert.throws(() => settings({ ...env, TARGET: 'paper-execute' }), /Invalid target/);
 });
 
 test('weekend dummy dispatch records the exact slot without invoking the engine', async () => {
@@ -173,4 +172,19 @@ test('health exposes clock failure and status requires separate credential', asy
   now += 3 * 60_000;
   assert.equal((await handleRequest(new Request('https://fixture/health'), env)).status, 503);
   assert.equal((await handleRequest(new Request('https://fixture/status'), env)).status, 404);
+});
+
+test('paper execution dispatches explicitly and records its own receipt', async () => {
+  env.TARGET = 'paper-execute';
+  await tick({ scheduledTime: now - 10_000 }, env);
+  assert.deepEqual(posts[0].inputs, {
+    mode: 'paper-execute', scheduled_for: '2026-11-30T14:33:00.000Z',
+  });
+  const receipt = { ...posts[0].inputs, github_run_id: 123, status: 'COMPLETED', scanned: 100 };
+  const response = await handleRequest(new Request('https://fixture/receipt', {
+    method: 'POST', headers: { Authorization: 'Bearer receipt-fixture' },
+    body: JSON.stringify(receipt),
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal(classification(db.prepare('SELECT * FROM slots').get(), now), 'ENGINE_COMPLETED');
 });
