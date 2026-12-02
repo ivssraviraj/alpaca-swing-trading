@@ -71,7 +71,9 @@ async function github(env, path, body) {
       'X-GitHub-Api-Version': '2026-03-10',
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
-    redirect: 'error', signal: AbortSignal.timeout(15_000),
+    // This compatibility date supports manual/follow only. Never forward the
+    // Authorization header to a redirect destination; reject all non-200 below.
+    redirect: 'manual', signal: AbortSignal.timeout(15_000),
   });
   if (response.status !== 200) throw Error(`GITHUB_HTTP_${response.status}`);
   return response.json();

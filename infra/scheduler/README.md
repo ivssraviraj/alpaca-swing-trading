@@ -171,6 +171,8 @@ workflow, engine, or GitHub status errors. `/status` requires the monitoring tok
   `/status` also reconstructs missing expectations if the clock stopped entirely.
 - Offline tests cover duplicate delivery, uncertain-response retry, stale ticks,
   weekends, holidays, DST, early closes, callback monotonicity and monitoring errors.
+  Runtime tests also exercise dispatch and redirect rejection inside Workers with
+  the configured compatibility date; all outbound API calls are intercepted locally.
   Run the repository's Python scheduling tests as well before deployment.
 
 ## Free-plan budget and maintenance
