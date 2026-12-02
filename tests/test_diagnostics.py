@@ -4,6 +4,7 @@ from datetime import timedelta
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
+import pandas as pd
 import pytest
 import requests
 
@@ -108,6 +109,7 @@ def test_logger_failure_does_not_mask_operation_or_exception(monkeypatch, capsys
         ("coverage", "insufficient_intraday_coverage"),
         ("stale", "stale_or_future_signal"),
         ("gap", "recent_bar_gaps"),
+        ("session_open", "session_confirmation_warmup"),
         ("zero_price", "price_below_minimum"),
         ("stop", "stop_distance_exceeds_limit"),
         ("reward", "net_reward_risk_below_minimum"),
@@ -128,6 +130,12 @@ def test_scanner_explains_rejections_without_changing_results(tmp_path, case, re
         bars, daily = frames(62)
         bars = bars.drop(bars.index[-3])
         now += timedelta(minutes=5)
+    elif case == "session_open":
+        bars, daily = frames(78)
+        next_open = bars.iloc[:3].copy()
+        next_open.index += timedelta(days=1)
+        bars = pd.concat([bars, next_open])
+        now = next_open.index[-1] + timedelta(minutes=6)
     elif case == "zero_price":
         bars.iloc[-1, bars.columns.get_loc("close")] = 0
     elif case == "stop":

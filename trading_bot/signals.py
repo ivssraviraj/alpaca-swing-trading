@@ -223,9 +223,14 @@ def scan(
     )
     if not 0 <= (now - completed).total_seconds() <= settings.signal_ttl_minutes * 60:
         return reject("stale_or_future_signal")
-    # Gaps in the immediate confirmation sequence are not ordered confirmation.
-    if any(frame.index[-6:][1:] - frame.index[-6:][:-1] != pd.Timedelta(minutes=5)):
-        return reject("recent_bar_gaps", recent_bar_times=[t.isoformat() for t in frame.index[-6:]])
+    # Keep the six-bar confirmation rule and distinguish a session boundary from missing bars.
+    recent = frame.index[-6:]
+    gaps = recent[1:] - recent[:-1] != pd.Timedelta(minutes=5)
+    if gaps.any():
+        dates = recent.tz_convert(NY).date
+        same_session = dates[1:] == dates[:-1]
+        reason = "recent_bar_gaps" if (gaps & same_session).any() else "session_confirmation_warmup"
+        return reject(reason, recent_bar_times=[t.isoformat() for t in recent])
     related = list(
         {
             e.id: e

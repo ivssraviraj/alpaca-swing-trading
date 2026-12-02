@@ -45,6 +45,9 @@ jobs:
       EXECUTION_VALIDATED_ACK: ${{ vars.EXECUTION_VALIDATED_ACK || '' }}
       IEX_EXECUTION_ACK: ${{ vars.IEX_EXECUTION_ACK || '' }}
       KILL_SWITCH: ${{ vars.KILL_SWITCH || 'false' }}
+      # Hosted entry limits apply even if the external target is switched to paper.
+      MAX_ENTRIES_PER_SCAN: ${{ vars.MAX_ENTRIES_PER_SCAN || '1' }}
+      MAX_ORDER_NOTIONAL: ${{ vars.MAX_ORDER_NOTIONAL || '50' }}
       STRATEGY_CAPITAL_USD: ${{ vars.STRATEGY_CAPITAL_USD || '25000' }}
       AI_ENABLED: ${{ vars.AI_ENABLED || 'false' }}
       OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-5.4' }}
