@@ -138,45 +138,12 @@ class Portfolio(Model):
     reasons: list[str]
 
 
-class ResearchBrief(Model):
-    """Evidence analysis only; no price levels, sizing or order authority."""
-
-    symbol: str
-    verdict: Literal["SUPPORT", "REJECT", "UNCERTAIN"]
-    thesis: str = Field(min_length=1)
-    bullish_factors: list[str]
-    bearish_factors: list[str]
-    critical_risks: list[str]
-    missing_information: list[str]
-    evidence: list[Evidence]
-    invalidation_conditions: list[str]
-
-
-class ResearchRecord(Model):
-    symbol: str
-    company: str
-    evidence_hash: str
-    context_hash: str
-    model: str
-    version: str
-    created_at: AwareDatetime
-    expires_at: AwareDatetime
-    brief: ResearchBrief
-
-    @property
-    def revision(self) -> str:
-        return fingerprint(self.model_dump(mode="json"))
-
-
 class Approval(Model):
     candidate_hash: str
     evidence_hash: str
     context_hash: str = ""
     decision: Decision
     evaluated_at: AwareDatetime
-    research: ResearchRecord | None = None
-    reviewer_model: str = ""
-    review_version: str = ""
 
 
 class OrderPlan(Model):

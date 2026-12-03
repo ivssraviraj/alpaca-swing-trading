@@ -149,8 +149,7 @@ class Store:
         self.require_lock()
         self.execute("UPDATE intents SET state=? WHERE id=?", (state, identifier))
 
-    def reserve_ai(self, now, amount, max_cost, max_calls, interval, stage=None,
-                   stage_max_cost=None, stage_max_calls=None):
+    def reserve_ai(self, now, amount, max_cost, max_calls, interval):
         self.require_lock()
         key = "budget:" + now.date().isoformat()
         value = self.get(key, {"reserved_usd": 0.0, "calls": 0})
@@ -174,22 +173,10 @@ class Store:
                 max_calls=max_calls,
             )
             return False
-        stage_key = f"budget:{stage}:{now.date().isoformat()}"
-        stage_value = self.get(stage_key, {"reserved_usd": 0.0, "calls": 0})
-        if stage is not None and (
-            stage_value["calls"] >= stage_max_calls
-            or stage_value["reserved_usd"] + amount > stage_max_cost
-        ):
-            emit("ai_budget_blocked", "WARNING", reason="stage_limit", stage=stage)
-            return False
         # Pessimistic reservation is deliberately never refunded after timeout.
         value["calls"] += 1
         value["reserved_usd"] += amount
         self.put(key, value)
-        if stage is not None:
-            stage_value["calls"] += 1
-            stage_value["reserved_usd"] += amount
-            self.put(stage_key, stage_value)
         self.put("ai:last_call", now.isoformat())
         emit(
             "ai_budget_reserved",
