@@ -9,7 +9,7 @@ import pandas as pd
 from .ai import validate_approval
 from .calendar import entry_session, held_sessions
 from .diagnostics import emit, error_details, run_id, traced
-from .evidence import news_events
+from .evidence import NEWS_OPTIONAL_ETFS, news_events
 from .models import fingerprint
 from .observation import capture_markouts, pending_rejections
 from .risk import plan_order
@@ -249,7 +249,7 @@ class Pipeline:
                 if now >= c.expires_at:
                     raise ValueError("Historical observation only; technical signal expired")
                 stage = "news_enrichment"
-                news = self.evidence.news(c.symbol, now)
+                news = [] if c.symbol in NEWS_OPTIONAL_ETFS else self.evidence.news(c.symbol, now)
                 enriched = list({e.id: e for e in events + news_events(news)}.values())
                 row = identities[c.symbol]
                 stage = "technical_recheck_before_ai"
@@ -275,10 +275,8 @@ class Pipeline:
                 ai_reviews += 1
                 approval = self.ai.evaluate(c, news, enriched, now)
                 now = self.clock()
-                # Retrieve again after AI latency: new news invalidates cached approval.
-                stage = "approval_and_news_revalidation"
-                latest_news = self.evidence.news(c.symbol, now)
-                validate_approval(approval, c, latest_news, now, self.cfg, events=enriched)
+                stage = "approval_revalidation"
+                validate_approval(approval, c, news, now, self.cfg, events=enriched)
                 stage = "technical_recheck_after_ai"
                 refreshed = self.data.intraday([c.symbol], now)
                 if c.symbol not in refreshed:
@@ -308,7 +306,7 @@ class Pipeline:
                 plan = plan_order(
                     c,
                     approval,
-                    latest_news,
+                    news,
                     self.data.quote(c.symbol),
                     portfolio,
                     self.cfg,
@@ -328,7 +326,7 @@ class Pipeline:
                     result = self.broker.execute(
                         c,
                         approval,
-                        latest_news,
+                        news,
                         self.data,
                         self.clock(),
                         enriched,

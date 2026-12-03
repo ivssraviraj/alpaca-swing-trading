@@ -43,7 +43,6 @@ def test_end_to_end_market_ai_risk_fill_exit_ledger(tmp_path, outcome, sign):
         "missing_evidence",
         "critical_risks",
         "future_news",
-        "changed_news",
         "changed_signal",
         "stale_bar",
         "missing_data",
@@ -87,8 +86,6 @@ def test_fail_closed_paths_never_submit(tmp_path, failure):
         e.evidence.items = [
             e.evidence.items[0].model_copy(update={"published_at": NOW + timedelta(hours=1)})
         ]
-    if failure == "changed_news":
-        e.evidence.changed = True
     if failure == "changed_signal":
         e.market.changed = True
     if failure == "stale_bar":
@@ -184,3 +181,12 @@ def test_wrong_endpoint_rejected(tmp_path):
     e.trading._base_url = "https://api.alpaca.markets"
     with pytest.raises(ValueError, match="endpoint"):
         Broker(e.trading, e.cfg, e.store, "paper-execute", e.reporter.notify)
+
+
+def test_pipeline_fetches_candidate_news_once(tmp_path):
+    e = environment(tmp_path)
+    e.evidence.changed = True
+    with e.store.writer():
+        result = e.pipeline.run("paper-execute")
+    assert e.evidence.calls == 1
+    assert result["submitted"] == 1

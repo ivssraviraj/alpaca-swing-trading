@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     apca_api_base_url: str = PAPER_URL
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = "gpt-5.4"
+    ai_review_mode: Literal["single", "dual"] = "dual"
+    ai_validator_model: str = "gpt-5.4-mini"
     paper_orders_enabled: bool = False
     paper_only_ack: str = ""
     kill_switch: bool = False
@@ -73,9 +75,18 @@ class Settings(BaseSettings):
     ai_daily_budget_usd: float = Field(1, ge=0)
     ai_input_usd_per_million: float = Field(2.5, gt=0)
     ai_output_usd_per_million: float = Field(15, gt=0)
+    ai_validator_input_usd_per_million: float = Field(0.75, gt=0)
+    ai_validator_output_usd_per_million: float = Field(4.5, gt=0)
+    ai_research_daily_budget_usd: float = Field(0.75, ge=0)
+    ai_validation_daily_budget_usd: float = Field(0.25, ge=0)
+    ai_research_max_calls_daily: int = Field(10, ge=0)
+    ai_validation_max_calls_daily: int = Field(20, ge=0)
+    ai_research_ttl_minutes: int = Field(60, ge=1, le=240)
     ai_max_input_bytes: int = Field(24000, ge=2000, le=100000)
     ai_max_output_tokens: int = Field(1500, ge=500, le=5000)
-    ai_min_interval_seconds: float = Field(2, ge=0)
+    ai_min_interval_seconds: float = Field(2, ge=0, le=60)
+    require_readiness: bool = True
+    readiness_max_age_hours: int = Field(168, ge=1, le=168)
     state_path: Path = Path("state/trading.sqlite3")
     database_url: SecretStr = SecretStr("")
     github_actions: bool = False
@@ -99,6 +110,8 @@ class Settings(BaseSettings):
             raise ValueError("Holds over 15 sessions require EXTENDED_HOLD_ACK=true")
         if self.max_total_risk < self.risk_per_trade:
             raise ValueError("Aggregate risk must cover per-trade risk")
+        if self.ai_review_mode == "dual" and self.openai_model == self.ai_validator_model:
+            raise ValueError("Dual review requires two distinct models")
         return self
 
     def require_broker_credentials(self):

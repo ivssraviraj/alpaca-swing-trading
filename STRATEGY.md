@@ -53,16 +53,14 @@ News is untrusted data, separated from system instructions; the model has no
 execution tools. Schema compliance does not prove truth, so citations must exactly
 match supplied provider evidence and all deterministic checks run afterward.
 
-APPROVE for the exact symbol, affirmative factors, coherent explanation, concrete
-invalidation conditions, nonempty verified evidence, no unresolved critical risks
-or missing critical facts, and an unexpired decision are required. REJECT,
-UNCERTAIN, refusal, malformed data, API failure, exhausted budget or unavailable
-news never authorize a new entry. Confidence is uncalibrated and is not a win
-probability or position-sizing input.
+APPROVE requires the exact symbol, affirmative factors, concrete invalidation
+conditions, no unresolved critical risks or missing critical facts, and an unexpired
+decision. Stocks require verified news. The explicitly supported ETFs can qualify
+using technical and regime evidence without news. Confidence does not size orders.
 
-Approvals bind to complete candidate and evidence fingerprints plus model/prompt.
-Material new news, changed technical conditions, expiration or price outside the
-entry zone invalidates authorization. Every AI call reserves a conservative cost
+The pipeline uses one news snapshot for candidate review and order validation.
+Approvals bind to the candidate and that evidence snapshot. Fresh technical data,
+quote, expiration, and deterministic risk checks still gate submission. Every AI call reserves a conservative cost
 estimate before submission. Timeout reservations are not refunded. Configure
 pricing estimates for the selected model and a provider-side project spending cap;
 local estimates cannot guarantee a bill if configured prices are wrong.

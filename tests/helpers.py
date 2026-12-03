@@ -59,6 +59,8 @@ def cfg(tmp_path, **overrides):
         apca_api_key_id="fixture-key",
         apca_api_secret_key="fixture-secret",
         ai_enabled=True,
+        ai_review_mode="single",
+        require_readiness=False,
         paper_orders_enabled=True,
         paper_only_ack="YES_PAPER_ONLY",
         execution_validated_ack="PAPER_CHECKS_REVIEWED",

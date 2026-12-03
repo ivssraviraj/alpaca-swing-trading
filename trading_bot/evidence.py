@@ -1,15 +1,22 @@
 from __future__ import annotations
 
 import re
+from html import unescape
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from alpaca.data.requests import NewsRequest
+from requests import RequestException
 
 from .calendar import NY, held_sessions
 from .diagnostics import emit, traced
 from .models import Event, News, fingerprint
 from .providers import BoundedSession, read_call
+from .signals import SECTOR_ETFS
+
+
+# Explicit coverage for known funds. Unknown instruments retain the stock evidence gate.
+NEWS_OPTIONAL_ETFS = frozenset((*SECTOR_ETFS, "SPY", "QQQ", "IWM", "EEM", "XBI", "IGV"))
 
 
 def validate_news(news, symbol, as_of, max_age_hours, historical=False):
@@ -32,6 +39,45 @@ class EvidenceService:
         self.http = BoundedSession(
             settings.request_timeout_seconds, settings.request_interval_seconds
         )
+
+    def _finnhub_news(self, symbol, now):
+        earliest = now - timedelta(hours=self.cfg.news_max_age_hours)
+        response = read_call(
+            self.http.get,
+            "https://finnhub.io/api/v1/company-news",
+            params={"symbol": symbol, "from": earliest.date().isoformat(),
+                    "to": now.date().isoformat()},
+            headers={"X-Finnhub-Token": self.cfg.finnhub_api_key.get_secret_value()},
+        )
+        response.raise_for_status()
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise ValueError("Invalid Finnhub company news response")
+        articles = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            tagged = {tag.strip().upper() for tag in str(row.get("related") or "").split(",")}
+            if symbol not in tagged:
+                continue
+            timestamp = row.get("datetime")
+            if type(timestamp) is not int or not earliest.timestamp() <= timestamp <= now.timestamp():
+                continue
+            if not all(isinstance(row.get(key), str) and row[key].strip()
+                       for key in ("headline", "summary", "source", "url")):
+                continue
+            if not re.fullmatch(r"https://[^\s]+", row["url"]) or row.get("id") is None:
+                continue
+            summary = re.sub(r"<[^>]+>", " ", unescape(row["summary"])).strip()[:1500]
+            if not summary:
+                continue
+            published = datetime.fromtimestamp(timestamp, timezone.utc)
+            articles.append(News(
+                id=f"finnhub-{row['id']}", provider="finnhub", symbols=[symbol],
+                title=row["headline"], summary=summary, source=row["source"], url=row["url"],
+                published_at=published, updated_at=published, retrieved_at=now,
+            ))
+        return articles
 
     @traced("evidence.news")
     def news(self, symbol, now, *, allow_empty=False):
@@ -73,6 +119,31 @@ class EvidenceService:
             matching_items=len(result),
             newest_published_at=result[0].published_at if result else None,
         )
+        if result:
+            validate_news(result, symbol, now, self.cfg.news_max_age_hours)
+        if not allow_empty and self.cfg.finnhub_api_key.get_secret_value():
+            try:
+                additional = self._finnhub_news(symbol, now)
+            except (RequestException, ValueError) as exc:
+                emit("finnhub_news_unavailable", "WARNING", symbol=symbol, error_type=type(exc).__name__)
+            else:
+                emit("finnhub_news_received", symbol=symbol, matching_items=len(additional))
+                # Reserve space for each feed when it contributes a distinct story.
+                existing_urls = {item.url for item in result}
+                existing_titles = {" ".join(item.title.casefold().split()) for item in result}
+                unique = []
+                for item in sorted(additional, key=lambda n: (n.published_at, n.id), reverse=True):
+                    title = " ".join(item.title.casefold().split())
+                    if item.url in existing_urls or title in existing_titles:
+                        continue
+                    unique.append(item)
+                    existing_urls.add(item.url)
+                    existing_titles.add(title)
+                if unique:
+                    reserved = ([result[0]] if result else []) + [unique[0]]
+                    remaining = sorted(result[1:] + unique[1:], key=lambda n: (n.published_at, n.id), reverse=True)
+                    result = sorted(reserved + remaining[:8 - len(reserved)],
+                                    key=lambda n: (n.published_at, n.id), reverse=True)
         if not result and allow_empty:
             return []
         validate_news(result, symbol, now, self.cfg.news_max_age_hours)

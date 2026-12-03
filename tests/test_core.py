@@ -309,3 +309,17 @@ except RuntimeError:
             [sys.executable, "-c", child, str(path)], timeout=10, capture_output=True
         )
     assert result.returncode == 42
+
+
+def test_known_etf_can_pass_ai_review_without_news(tmp_path):
+    settings = cfg(tmp_path)
+    store = Store(settings.state_path)
+    service = AIService(settings, store, FakeAI())
+    stock = candidate(settings)
+    etf = stock.model_copy(update={"symbol": "QQQ", "company": "Invesco QQQ Trust"})
+    with store.writer():
+        with pytest.raises(ValueError, match="Missing news"):
+            service.evaluate(stock, [], [], NOW)
+        approval = service.evaluate(etf, [], [], NOW)
+        validate_approval(approval, etf, [], NOW, settings)
+        assert not approval.decision.evidence

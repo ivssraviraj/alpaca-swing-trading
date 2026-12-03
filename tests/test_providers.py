@@ -73,6 +73,28 @@ def test_sdk_news_response_contract(tmp_path):
         result = EvidenceService(client, settings, store).news("AAPL", NOW)
     assert len(result) == 1 and result[0].source == "fixture"
 
+    settings = cfg(tmp_path, finnhub_api_key="fixture-finnhub")
+    service = EvidenceService(client, settings, store)
+    item = {
+        "id": 2, "related": "AAPL", "headline": "Apple announces guidance",
+        "summary": "<p>Synthetic guidance</p>", "source": "second publisher",
+        "url": "https://example.com/guidance", "datetime": int(NOW.timestamp()) - 60,
+    }
+    response = Mock()
+    response.json.return_value = [
+        item,
+        dict(item, id=3, headline="Duplicate", related="MSFT"),
+        dict(item, id=4, headline="Future", datetime=int(NOW.timestamp()) + 3600),
+        dict(item, id=5, headline="Syndicated copy", url=raw["news"][0]["url"]),
+    ]
+    with store.writer():
+        service.http = Mock()
+        service.http.get.return_value = response
+        result = service.news("AAPL", NOW)
+    assert [(article.provider, article.id) for article in result] == [
+        ("finnhub", "finnhub-2"), ("alpaca", "1")
+    ]
+
 
 @pytest.mark.parametrize("failure", [requests.Timeout(), requests.ConnectionError()])
 def test_transient_read_retry(monkeypatch, failure):

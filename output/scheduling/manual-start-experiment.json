@@ -1,0 +1,16 @@
+{
+  "repository": "ivssraviraj/alpaca-swing-trading",
+  "workflow": "scheduler-heartbeat.yml",
+  "manual_run_id": 46104816332,
+  "manual_created_at_utc": "2026-11-28T03:51:19Z",
+  "manual_created_at_new_york": "2026-11-27T22:51:19-05:00",
+  "manual_job_started_at_utc": "2026-11-28T03:51:23Z",
+  "manual_conclusion": "success",
+  "next_expected_slot_utc": "2026-11-28T04:01:00Z",
+  "next_expected_slot_new_york": "2026-11-27T23:01:00-05:00",
+  "checked_at_utc": "2026-11-28T04:07:14.510670+00:00",
+  "scheduled_runs_created_after_manual_start": [],
+  "conclusion": "No scheduled run record appeared during the bounded observation after manual dispatch. Manual execution works; this test did not establish recovery of cron delivery.",
+  "limitations": "GitHub does not expose the internal scheduler firing record here. A late event may still appear; the exact cause of missing scheduled creation remains unproven.",
+  "trading_application_executed": false
+}
