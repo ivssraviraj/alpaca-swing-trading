@@ -11,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from .ai import validate_approval
-from .calendar import coverage, held_sessions, regular_completed
+from .calendar import NY, coverage, held_sessions, regular_completed
 from .diagnostics import emit, safe_value, traced
 from .models import Approval, Candidate, Event, News, Portfolio, Quote
 from .pipeline import correlations
@@ -284,6 +284,12 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
         return groups
 
     benchmark = intraday.get("SPY")
+    if benchmark is None and times and "SPY" in daily:
+        spy = daily["SPY"].sort_index()
+        dates = spy.index.tz_convert(NY).date
+        first = times[0].tz_convert(NY).date()
+        last = times[-1].tz_convert(NY).date()
+        benchmark = spy[(dates >= first) & (dates < last)]
     result = dict(
         status="COMPLETED",
         mode=mode,

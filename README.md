@@ -60,6 +60,33 @@ and loser test mechanics, not an investment hypothesis. The AI command reports
 `UNAVAILABLE` when no archived contemporaneous decisions exist. It never substitutes
 bullish rules for an AI decision.
 
+## Screen stocks for the swing universe
+
+Run this standalone, read-only screen from the repository root:
+
+```bash
+python3 -m scripts.screen_swing_universe
+python3 -m scripts.screen_swing_universe --reference /path/to/security_reference.csv
+```
+
+The script reads Alpaca credentials and the feed from the environment or local
+`.env`. It screens active, tradable assets on supported U.S. exchanges for
+60 consecutive completed daily bars, a latest close of at least $5, and a
+20-session median dollar volume of at least $10 million. Dollar volume is
+daily close times volume from the chosen feed. IEX coverage is narrower than
+SIP. Select `--feed sip` if your entitlement supports it. The last session is
+eligible 15 minutes after the calendar close.
+
+The reference CSV needs `symbol,security_type,domicile,market_cap_usd,as_of`.
+Use Alpaca-format symbols, `CS` or `COMMON_STOCK` for classified eligible
+common shares, `US` for U.S. domicile, and an ISO date within seven calendar
+days of the screened session. The reference source must classify ADRs, funds
+and pre-merger SPACs separately from eligible common shares. Market cap must
+be at least $1 billion. With a reference, missing, incomplete or stale rows
+are counted and skipped before requesting bars. Only rows marked `confirmed` in
+`reports/swing_universe.json` passed all gates. Without a reference, the
+report can include funds and other instruments under `reference_unverified`.
+
 ## Safe defaults and activation
 
 `PAPER_ORDERS_ENABLED=false`, `AI_ENABLED=false`, `SHEETS_ENABLED=false`; no
@@ -86,12 +113,14 @@ in the engine; Cloudflare does not eliminate GitHub API or runner-queue delays.
 
 ## Scope and limits
 
-The dynamic universe defaults to 100 names and can request 1,000. IEX volumes and
-quotes reflect a limited exchange, not consolidated US-market liquidity. The bot
-reports actual returned/eligible/scanned counts and never silently switches feeds.
-Daily universe discovery can require hundreds of API pages. Synthetic CPU timings
-are not API throughput benchmarks. Start with `UNIVERSE_MODE=static` and the six
-existing symbols for connectivity verification, then expand deliberately.
+The scanner starts with the 538 reviewed stocks in
+[universe_constants.py](trading_bot/universe_constants.py). It checks Alpaca
+eligibility and daily liquidity once per session, then monitors up to
+`UNIVERSE_SIZE` candidates (100 by default). The 140 ETPs are listed separately
+for future review. Market and sector ETFs still provide context, and existing
+positions remain managed independently of the candidate list. IEX data covers
+a more limited market than SIP. Historical replay uses today's stock cohort
+and can have survivorship bias.
 
 Debug logging is enabled by default across workflows. Actions run summaries show the
 scan funnel and rejection reasons; the audit artifact includes `runtime.jsonl` and
@@ -107,7 +136,7 @@ cancellation races, and broker outages remain important external acceptance test
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): module boundaries, state, audit schema
-- [FUTURE_ENHANCEMENTS.md](FUTURE_ENHANCEMENTS.md): planned Sheets watchlist, ChatGPT research handoff, and smaller-model validation
+- [FUTURE_ENHANCEMENTS.md](FUTURE_ENHANCEMENTS.md): prioritized quantitative engine roadmap, research validation, data efficiency, and staged Sheets/ChatGPT research
 - [STRATEGY.md](STRATEGY.md): nine setups, AI criteria, costs and risk limits
 - [CONFIGURATION.md](CONFIGURATION.md): every environment variable and default
 - [OPERATIONS.md](OPERATIONS.md): ownership, failures, recovery, notification policy

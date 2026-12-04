@@ -156,17 +156,18 @@ def test_universe_daily_reuse_liquidity_and_snapshot(tmp_path):
             tradable=True,
             exchange="NASDAQ",
         )
-        for s in ["AAPL", "LOW"]
+        for s in ["AAPL", "LOW", "SPY", "ZZZZ"]
     ]
     _, frame = frames()
     low = frame.copy()
     low.volume = 1
     data = Mock()
-    data.daily.return_value = {"AAPL": frame, "LOW": low}
+    data.daily.return_value = {"AAPL": frame, "LOW": low, "SPY": frame, "ZZZZ": frame}
     service = Universe(broker, data, settings, store)
     with store.writer():
         selected = service.build(NOW)
         assert [s["symbol"] for s in selected] == ["AAPL"]
+        data.daily.assert_called_once_with(["AAPL", "LOW"], NOW)
         assert service.build(NOW) == selected
         assert broker.get_all_assets.call_count == 1
         assert (settings.reports_dir / "universe.json").exists()

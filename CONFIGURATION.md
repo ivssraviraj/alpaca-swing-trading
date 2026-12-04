@@ -46,8 +46,6 @@ Malformed typed values and unsafe endpoints fail closed. Run `python -m trading_
 | `MAX_QUOTE_AGE_SECONDS` | `60` | Age limit for quote at final risk check. |
 | `ENTRY_CLOSE_BUFFER_MINUTES` | `25` | No entry this many minutes before session close. |
 | `UNIVERSE_SIZE` | `100` | Requested selected count, 1–1000; actual coverage is reported. |
-| `UNIVERSE_MODE` | `"dynamic"` | dynamic discovery or explicit static symbols. |
-| `SYMBOLS` | `"SPY,QQQ,IWM,AAPL,MSFT,NVDA"` | Comma-separated static/replay names; dynamic universe ignores this restriction. |
 | `SECTOR_MAP_PATH` | `""` | Optional JSON override for the bundled sector map; unclassified names use UNKNOWN. |
 | `BATCH_SIZE` | `50` | Symbols per market-data request batch. |
 | `REQUEST_INTERVAL_SECONDS` | `0.35` | Minimum interval per provider client; calls are sequential. |

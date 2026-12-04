@@ -51,8 +51,6 @@ class Settings(BaseSettings):
     max_quote_age_seconds: int = Field(60, ge=1, le=120)
     entry_close_buffer_minutes: int = Field(25, ge=10)
     universe_size: int = Field(100, ge=1, le=1000)
-    universe_mode: Literal["dynamic", "static"] = "dynamic"
-    symbols: str = "SPY,QQQ,IWM,AAPL,MSFT,NVDA"
     sector_map_path: str = ""
     batch_size: int = Field(50, ge=1, le=200)
     request_interval_seconds: float = Field(0.35, ge=0)

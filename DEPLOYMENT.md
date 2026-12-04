@@ -30,8 +30,6 @@ AI_ENABLED=false
 OPENAI_MODEL=gpt-5.4
 AI_INPUT_USD_PER_MILLION=2.5
 AI_OUTPUT_USD_PER_MILLION=15
-UNIVERSE_MODE=static
-SYMBOLS=SPY,QQQ,IWM,AAPL,MSFT,NVDA
 UNIVERSE_SIZE=100
 DATA_FEED=iex
 SHEETS_ENABLED=false
@@ -43,9 +41,9 @@ editing local `.env` does not change remote Variables. The $1 daily guard uses
 conservative reservations, so it may stop before the 30-call ceiling even when
 provider-side sharing makes eligible traffic complimentary.
 
-After connectivity/coverage is verified, set `UNIVERSE_MODE=dynamic` to use discovery.
-The requested size is a target, not a promised analyzed count. Review request time,
-provider limits and GitHub quota before moving from 100 to 250/500/1,000.
+The checked-in 538-stock allowlist supplies daily discovery. `UNIVERSE_SIZE`
+caps the eligible watchlist for intraday monitoring. Review run duration,
+data coverage and provider limits before increasing it.
 
 Do not set execution acknowledgements from this delivery alone. Activation requires
 reviewed real-service recovery tests, persistent state, enabled AI, available evidence

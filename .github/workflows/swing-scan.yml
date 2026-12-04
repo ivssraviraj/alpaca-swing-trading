@@ -56,9 +56,7 @@ jobs:
       AI_DAILY_BUDGET_USD: ${{ vars.AI_DAILY_BUDGET_USD || '1' }}
       AI_MAX_CALLS_DAILY: ${{ vars.AI_MAX_CALLS_DAILY || '30' }}
       DATA_FEED: ${{ vars.DATA_FEED || 'iex' }}
-      UNIVERSE_MODE: ${{ vars.UNIVERSE_MODE || 'dynamic' }}
       UNIVERSE_SIZE: ${{ vars.UNIVERSE_SIZE || '100' }}
-      SYMBOLS: ${{ vars.SYMBOLS || 'SPY,QQQ,IWM,AAPL,MSFT,NVDA' }}
       SHEETS_ENABLED: ${{ vars.SHEETS_ENABLED || 'false' }}
       LOG_LEVEL: ${{ vars.LOG_LEVEL || 'DEBUG' }}
       DEBUG_TRACES_ENABLED: ${{ vars.DEBUG_TRACES_ENABLED || 'true' }}

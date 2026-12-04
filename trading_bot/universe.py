@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from alpaca.trading.enums import AssetClass, AssetStatus
 from alpaca.trading.requests import GetAssetsRequest
@@ -12,6 +13,7 @@ from .calendar import NY
 from .diagnostics import emit, traced
 from .models import fingerprint
 from .providers import read_call
+from .universe_constants import STOCK_TICKERS
 
 
 def text(value):
@@ -62,9 +64,9 @@ class Universe:
         ):
             raise ValueError("Sector map must contain symbol-to-nonempty-sector strings")
         identity = [
-            self.cfg.universe_mode,
+            STOCK_TICKERS,
             self.cfg.universe_size,
-            self.cfg.symbols,
+            self.cfg.min_daily_bars,
             self.cfg.min_price,
             self.cfg.min_daily_dollar_volume,
             self.cfg.data_feed,
@@ -72,7 +74,7 @@ class Universe:
         ]
         key = (
             "universe:"
-            + now.astimezone(__import__("zoneinfo").ZoneInfo(NY)).date().isoformat()
+            + now.astimezone(ZoneInfo(NY)).date().isoformat()
             + ":"
             + fingerprint(identity)
         )
@@ -84,7 +86,7 @@ class Universe:
             return saved
         emit(
             "universe_cache_miss",
-            mode=self.cfg.universe_mode,
+            mode="verified_stocks",
             target=self.cfg.universe_size,
             as_of=now,
         )
@@ -93,6 +95,9 @@ class Universe:
             GetAssetsRequest(status=AssetStatus.ACTIVE, asset_class=AssetClass.US_EQUITY),
         )
         raw_count = len(assets)
+        requested = set(STOCK_TICKERS)
+        assets = [asset for asset in assets if asset.symbol in requested]
+        matched_count = len(assets)
         eligible_assets, metadata_failures = [], Counter()
         for asset in assets:
             reason = asset_rejection_reason(asset)
@@ -109,16 +114,13 @@ class Universe:
             metadata_rejected=raw_count - len(assets),
             rejection_counts=dict(metadata_failures),
         )
-        if self.cfg.universe_mode == "static":
-            requested = set(self.cfg.symbols.split(","))
-            assets = [a for a in assets if a.symbol in requested]
-            emit(
-                "static_watchlist",
-                requested=sorted(requested),
-                eligible=[a.symbol for a in assets],
-                unavailable=sorted(requested - {a.symbol for a in assets}),
-            )
-        daily = self.data.daily([a.symbol for a in assets], now)
+        emit(
+            "static_watchlist",
+            requested_count=len(requested),
+            eligible_count=len(assets),
+            unavailable=sorted(requested - {a.symbol for a in assets}),
+        )
+        daily = self.data.daily([a.symbol for a in assets], now) if assets else {}
         selected, rejected = [], []
         for asset in assets:
             bars = daily.get(asset.symbol)
@@ -164,6 +166,8 @@ class Universe:
             {
                 "target": self.cfg.universe_size,
                 "returned_assets": raw_count,
+                "allowlist_count": len(requested),
+                "allowlist_matched": matched_count,
                 "metadata_rejection_counts": dict(metadata_failures),
                 "asset_count": len(assets),
                 "eligible": len(selected),

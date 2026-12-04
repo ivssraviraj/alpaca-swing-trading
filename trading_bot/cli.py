@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from .config import Settings
 from .diagnostics import configure, emit, error_details, traced
+from .universe_constants import STOCK_TICKERS
 
 
 def main(argv=None):
@@ -140,7 +141,7 @@ def _main(argv=None):
                     {
                         "mode": args.mode,
                         "feed": cfg.data_feed,
-                        "universe_mode": cfg.universe_mode,
+                        "universe_mode": "verified_stocks",
                         "universe_size": cfg.universe_size,
                         "ai_enabled": cfg.ai_enabled,
                         "paper_orders_enabled": cfg.paper_orders_enabled,
@@ -180,10 +181,13 @@ def _main(argv=None):
 
                     if not 10 <= args.days <= 2000:
                         raise ValueError("Replay --days must be between 10 and 2000")
-                    symbols = [s.strip() for s in cfg.symbols.split(",") if s.strip()]
+                    symbols = list(STOCK_TICKERS)
                     intra = data.bars(symbols, now - timedelta(days=args.days), now)
                     daily = data.bars(
-                        symbols, now - timedelta(days=args.days + 130), now, daily=True
+                        symbols + ["SPY", "QQQ", "IWM"],
+                        now - timedelta(days=args.days + 130),
+                        now,
+                        daily=True,
                     )
                     if not intra:
                         raise ValueError("No replay market data")

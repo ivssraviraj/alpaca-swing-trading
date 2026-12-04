@@ -48,8 +48,6 @@ notes = {
     "max_quote_age_seconds": "Age limit for quote at final risk check.",
     "entry_close_buffer_minutes": "No entry this many minutes before session close.",
     "universe_size": "Requested selected count, 1–1000; actual coverage is reported.",
-    "universe_mode": "dynamic discovery or explicit static symbols.",
-    "symbols": "Comma-separated static/replay names; dynamic universe ignores this restriction.",
     "sector_map_path": "Optional JSON override for the bundled sector map; unclassified names use UNKNOWN.",
     "batch_size": "Symbols per market-data request batch.",
     "request_interval_seconds": "Minimum interval per provider client; calls are sequential.",
