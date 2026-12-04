@@ -216,13 +216,9 @@ class MarketData:
     @traced("market_data.daily")
     def daily(self, symbols, now):
         # A daily cache is reusable only within the same NY date and feed.
-        key = (
-            "daily:"
-            + self.cfg.data_feed
-            + ":"
-            + pd.Timestamp(now).tz_convert("America/New_York").date().isoformat()
-        )
-        cached = self.store.get(key, {})
+        scope = "daily:" + self.cfg.data_feed
+        session_date = pd.Timestamp(now).tz_convert("America/New_York").date().isoformat()
+        cached = self.store.get_bars(scope, session_date, symbols)
         missing = [s for s in symbols if s not in cached]
         emit(
             "daily_cache",
@@ -234,20 +230,18 @@ class MarketData:
         )
         if missing:
             fetched = self.bars(missing, now - timedelta(days=130), now, daily=True)
-            cached.update({s: encode_frame(f) for s, f in fetched.items()})
-            self.store.put(key, cached)
+            updates = {s: encode_frame(f) for s, f in fetched.items()}
+            self.store.put_bars(scope, session_date, updates)
+            cached.update(updates)
         return {s: decode_frame(cached[s]) for s in symbols if s in cached}
 
     @traced("market_data.intraday")
     def intraday(self, symbols, now):
-        key = (
-            "intraday:"
-            + self.cfg.data_feed
-            + ":"
-            + pd.Timestamp(now).tz_convert("America/New_York").date().isoformat()
-        )
-        cached = self.store.get(key, {})
+        scope = "intraday:" + self.cfg.data_feed
+        session_date = pd.Timestamp(now).tz_convert("America/New_York").date().isoformat()
+        cached = self.store.get_bars(scope, session_date, symbols)
         result = {}
+        updates = {}
         cold = [s for s in symbols if s not in cached]
         warm = [s for s in symbols if s in cached]
         for group, incremental in ((cold, False), (warm, True)):
@@ -267,8 +261,10 @@ class MarketData:
                     frame = frame[frame.index >= now - timedelta(days=7)]
                 if not frame.empty:
                     result[symbol] = frame
-                    cached[symbol] = encode_frame(frame)
-        self.store.put(key, cached)
+                    encoded = encode_frame(frame)
+                    if encoded != cached.get(symbol):
+                        updates[symbol] = encoded
+        self.store.put_bars(scope, session_date, updates)
         self.store.audit(
             "data_refresh",
             {"cold_symbols": len(cold), "incremental_symbols": len(warm), "returned": len(result)},

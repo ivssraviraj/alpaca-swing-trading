@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import sqlite3
 import uuid
+import zlib
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +21,7 @@ class Store:
         self.path = path
         self.postgres = bool(database_url)
         self.locked = False
+        self._audit_ids = []
         self.debug_traces_enabled = debug_traces_enabled
         emit("state_backend", backend="postgresql" if database_url else "sqlite")
         if database_url:
@@ -31,6 +34,9 @@ class Store:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.execute("PRAGMA synchronous=FULL")
         for statement in (
+            "CREATE TABLE IF NOT EXISTS bar_cache ("
+            "scope TEXT NOT NULL, session_date TEXT NOT NULL, symbol TEXT NOT NULL, "
+            "value TEXT NOT NULL, PRIMARY KEY(scope, session_date, symbol))",
             "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS intents (id TEXT PRIMARY KEY, symbol TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL)",
@@ -90,10 +96,52 @@ class Store:
             (key, json.dumps(value, default=str, sort_keys=True)),
         )
 
+    def get_bars(self, scope, session_date, symbols):
+        cached = {}
+        symbols = list(dict.fromkeys(symbols))
+        for start in range(0, len(symbols), 500):
+            batch = symbols[start : start + 500]
+            placeholders = ",".join("?" for _ in batch)
+            rows = self.execute(
+                "SELECT symbol,value FROM bar_cache WHERE scope=? AND session_date=? "
+                f"AND symbol IN ({placeholders})",
+                (scope, session_date, *batch),
+            )
+            for symbol, value in rows:
+                cached[symbol] = json.loads(zlib.decompress(base64.b64decode(value)))
+        return cached
+
+    def put_bars(self, scope, session_date, frames):
+        if not frames:
+            return
+        self.require_lock()
+        sql = (
+            "INSERT INTO bar_cache(scope,session_date,symbol,value) VALUES (?,?,?,?) "
+            "ON CONFLICT(scope,session_date,symbol) DO UPDATE SET value=excluded.value"
+        )
+        rows = (
+            (
+                scope,
+                session_date,
+                symbol,
+                base64.b64encode(zlib.compress(json.dumps(frame).encode(), level=1)).decode(),
+            )
+            for symbol, frame in frames.items()
+        )
+        cursor = self.db.cursor()
+        try:
+            cursor.executemany(sql.replace("?", "%s") if self.postgres else sql, rows)
+        finally:
+            cursor.close()
+        self.execute(
+            "DELETE FROM bar_cache WHERE scope=? AND session_date<?",
+            (scope, session_date),
+        )
+
     def audit(self, kind, payload, at=None, key=None):
         self.require_lock()
         identifier = key or str(uuid.uuid4())
-        self.execute(
+        result = self.execute(
             "INSERT INTO audit VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING",
             (
                 identifier,
@@ -102,6 +150,8 @@ class Store:
                 json.dumps(payload, default=str, sort_keys=True),
             ),
         )
+        if result.rowcount == 1:
+            self._audit_ids.append(identifier)
         level = (
             "WARNING"
             if "failure" in kind
@@ -190,9 +240,18 @@ class Store:
     @traced("state.export")
     def export(self, directory):
         directory.mkdir(parents=True, exist_ok=True)
-        events = self.events()
+        # Read only rows inserted through this Store. SQL excludes rolled-back inserts.
+        events = []
+        for start in range(0, len(self._audit_ids), 500):
+            batch = self._audit_ids[start : start + 500]
+            placeholders = ",".join("?" for _ in batch)
+            rows = self.execute(
+                f"SELECT id,at,kind,payload FROM audit WHERE id IN ({placeholders})", batch
+            )
+            events.extend(dict(id=r[0], at=r[1], kind=r[2], payload=json.loads(r[3])) for r in rows)
+        events.sort(key=lambda row: (row["at"], row["id"]))
         (directory / "audit.jsonl").write_text("".join(json.dumps(r) + "\n" for r in events))
-        records = self.events("research_record")
+        records = [row for row in events if row["kind"] == "research_record"]
         archive = {
             "provenance": "Forward runtime records; no generated historical approvals",
             "approvals": {},
@@ -213,7 +272,9 @@ class Store:
             }
             event_map.update({e["id"] + e["known_at"]: e for e in record["events"]})
         archive["events"] = list(event_map.values())
-        archive["calendar_snapshots"] = [e["payload"] for e in self.events("calendar_snapshot")]
+        archive["calendar_snapshots"] = [
+            e["payload"] for e in events if e["kind"] == "calendar_snapshot"
+        ]
         (directory / "forward_archive.json").write_text(json.dumps(archive, indent=2))
         emit(
             "audit_exported",
