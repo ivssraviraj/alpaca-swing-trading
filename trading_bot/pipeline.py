@@ -6,14 +6,14 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-from .ai import validate_approval
+from .ai import validate_research
 from .calendar import entry_session, held_sessions
 from .diagnostics import emit, error_details, run_id, traced
 from .evidence import NEWS_OPTIONAL_ETFS, news_events
 from .models import fingerprint
 from .observation import capture_markouts, pending_rejections
 from .risk import plan_order
-from .signals import SECTOR_ETFS, regime, scan
+from .signals import SECTOR_ETFS, rank_candidate, regime, scan
 
 
 def correlations(symbol, daily, held):
@@ -122,35 +122,39 @@ class Pipeline:
         except Exception as exc:
             macro_ok = False
             self.store.audit("macro_failure", error_details(exc), now)
-        discovery = sorted(
-            {
-                e.symbol
-                for e in events
-                if e.symbol in symbols and e.event_at <= now and held_sessions(e.event_at, now) <= 5
-            }
-        )
-        for symbol in discovery[: self.cfg.event_discovery_limit]:
-            try:
-                articles = self.evidence.news(symbol, now, allow_empty=True)
-                if articles:
-                    events.extend(news_events(articles))
-                else:
-                    self.store.audit("event_news_empty", {"symbol": symbol}, now)
-            except Exception as exc:
-                self.store.audit(
-                    "event_evidence_missing", {"symbol": symbol, **error_details(exc)}, now
-                )
-        self.store.audit(
-            "earnings_funnel",
-            {
-                "calendar_candidates": len(discovery),
-                "news_attempted": min(len(discovery), self.cfg.event_discovery_limit),
-                "verified_release_events": sum(e.kind == "earnings_release" for e in events),
-                "discovery_cap": self.cfg.event_discovery_limit,
-            },
-            now,
-        )
-        market_regime = regime(daily, now, events, macro_ok)
+        if self.cfg.entry_engine == "LEGACY":
+            discovery = sorted(
+                {
+                    e.symbol
+                    for e in events
+                    if e.symbol in symbols
+                    and e.event_at <= now
+                    and held_sessions(e.event_at, now) <= 5
+                }
+            )
+            for symbol in discovery[: self.cfg.event_discovery_limit]:
+                try:
+                    articles = self.evidence.news(symbol, now, allow_empty=True)
+                    if articles:
+                        events.extend(news_events(articles))
+                    else:
+                        self.store.audit("event_news_empty", {"symbol": symbol}, now)
+                except Exception as exc:
+                    self.store.audit(
+                        "event_evidence_missing", {"symbol": symbol, **error_details(exc)}, now
+                    )
+            self.store.audit(
+                "earnings_funnel",
+                {
+                    "calendar_candidates": len(discovery),
+                    "news_attempted": min(len(discovery), self.cfg.event_discovery_limit),
+                    "verified_release_events": sum(e.kind == "earnings_release" for e in events),
+                    "discovery_cap": self.cfg.event_discovery_limit,
+                },
+                now,
+            )
+        weekly_context = self.cfg.entry_engine != "LEGACY"
+        market_regime = regime(daily, now, events, macro_ok, weekly=weekly_context)
         self.store.audit("regime", market_regime.model_dump(mode="json"), now)
         if mode == "paper-execute":
             portfolio = self.broker.manage(now, events, daily)
@@ -158,6 +162,7 @@ class Pipeline:
                 return {"status": "ENTRY_FREEZE", "scanned": 0, "reasons": portfolio.reasons}
         candidates, scanned = [], 0
         diagnostics, failures, pattern_counts = [], Counter(), Counter()
+        plan_failures = Counter()
         identities = {r["symbol"]: r for r in universe}
         for row in universe:
             symbol = row["symbol"]
@@ -190,7 +195,9 @@ class Pipeline:
                 daily[symbol],
                 daily.get("SPY", pd.DataFrame()),
                 events,
-                market_regime if scan_time == now else regime(daily, scan_time),
+                market_regime
+                if scan_time == now
+                else regime(daily, scan_time, weekly=weekly_context),
                 self.cfg,
                 scan_time,
                 row["sector"],
@@ -200,21 +207,26 @@ class Pipeline:
             self.store.trace("scan_diagnostic", detail, now)
             if detail.get("first_failure"):
                 failures[detail["first_failure"]] += 1
+            plan_failures.update(f"{k}:{v}" for k, v in detail.get("plan_failures", {}).items())
             pattern_counts.update({k: int(v) for k, v in detail.get("patterns", {}).items()})
             for c in found:
                 self.store.audit("signal", c.model_dump(mode="json"), now)
             candidates.extend(found)
-        # Earnings-calendar names are prioritized, but a date is not a verified release.
-        recent_earnings = {
-            e.symbol for e in events if e.event_at <= now and held_sessions(e.event_at, now) <= 5
-        }
-        candidates.sort(
-            key=lambda c: (
-                -(c.score + (2 if c.symbol in recent_earnings else 0)),
-                c.symbol,
-                c.setup,
+        if self.cfg.entry_engine == "LEGACY":
+            recent_earnings = {
+                e.symbol
+                for e in events
+                if e.event_at <= now and held_sessions(e.event_at, now) <= 5
+            }
+            candidates.sort(
+                key=lambda c: (
+                    -(c.score + (2 if c.symbol in recent_earnings else 0)),
+                    c.symbol,
+                    c.setup,
+                )
             )
-        )
+        else:
+            candidates.sort(key=rank_candidate)
         shortlist, seen = [], set()
         for c in candidates:
             if c.symbol not in seen:
@@ -249,7 +261,34 @@ class Pipeline:
                 if now >= c.expires_at:
                     raise ValueError("Historical observation only; technical signal expired")
                 stage = "news_enrichment"
-                news = [] if c.symbol in NEWS_OPTIONAL_ETFS else self.evidence.news(c.symbol, now)
+                news = []
+                coverage_status = "not_requested"
+                research_mode = self.cfg.research_mode
+                if research_mode != "TECHNICAL_ONLY" and c.symbol not in NEWS_OPTIONAL_ETFS:
+                    try:
+                        news = self.evidence.news(
+                            c.symbol,
+                            now,
+                            **(
+                                {"allow_empty": True}
+                                if research_mode != "MANDATORY_AI_APPROVAL"
+                                else {}
+                            ),
+                        )
+                        coverage_status = "available" if news else "empty"
+                    except Exception:
+                        coverage_status = "unknown"
+                        if research_mode == "MANDATORY_AI_APPROVAL":
+                            raise
+                    finally:
+                        self.store.audit(
+                            "news_coverage",
+                            {
+                                "symbol": c.symbol,
+                                "status": coverage_status,
+                            },
+                            now,
+                        )
                 enriched = list({e.id: e for e in events + news_events(news)}.values())
                 row = identities[c.symbol]
                 stage = "technical_recheck_before_ai"
@@ -270,15 +309,38 @@ class Pipeline:
                 self.store.trace("scan_diagnostic", detail, now)
                 if not choices:
                     raise ValueError("Signal no longer valid before AI")
-                c = max(choices, key=lambda x: (x.score, x.setup.startswith("post_earnings")))
+                c = (
+                    max(choices, key=lambda x: (x.score, x.setup.startswith("post_earnings")))
+                    if self.cfg.entry_engine == "LEGACY"
+                    else min(choices, key=rank_candidate)
+                )
                 stage = "ai_review"
-                ai_reviews += 1
-                approval = self.ai.evaluate(c, news, enriched, now)
+                approval = None
+                if research_mode == "MANDATORY_AI_APPROVAL" or (
+                    research_mode == "TECHNICAL_WITH_AI_RISK_FILTER"
+                    and news
+                    and self.cfg.ai_enabled
+                ):
+                    ai_reviews += 1
+                    try:
+                        approval = self.ai.evaluate(c, news, enriched, now)
+                    except Exception as exc:
+                        if research_mode == "MANDATORY_AI_APPROVAL":
+                            raise
+                        self.store.audit(
+                            "optional_ai_unavailable",
+                            {
+                                "symbol": c.symbol,
+                                **error_details(exc),
+                            },
+                            now,
+                        )
                 now = self.clock()
                 stage = "approval_revalidation"
-                validate_approval(approval, c, news, now, self.cfg, events=enriched)
+                validate_research(approval, c, news, now, self.cfg, enriched)
                 stage = "technical_recheck_after_ai"
                 refreshed = self.data.intraday([c.symbol], now)
+                now = self.clock()
                 if c.symbol not in refreshed:
                     raise ValueError("Missing final technical data")
                 detail = {"phase": "after_ai"}
@@ -297,17 +359,20 @@ class Pipeline:
                 )
                 self.store.trace("scan_diagnostic", detail, now)
                 if not any(
-                    fingerprint(x.model_dump(mode="json")) == approval.candidate_hash for x in final
+                    fingerprint(x.model_dump(mode="json")) == fingerprint(c.model_dump(mode="json"))
+                    for x in final
                 ):
-                    raise ValueError("Signal changed after approval")
+                    raise ValueError("Signal changed before execution")
                 stage = "risk_and_quote_validation"
                 portfolio = self.broker.reconcile(now)
                 corr = correlations(c.symbol, daily, portfolio.positions)
+                quote = self.data.quote(c.symbol)
+                now = self.clock()
                 plan = plan_order(
                     c,
                     approval,
                     news,
-                    self.data.quote(c.symbol),
+                    quote,
                     portfolio,
                     self.cfg,
                     now,
@@ -332,6 +397,7 @@ class Pipeline:
                         enriched,
                         calendar_ok,
                         corr,
+                        clock=self.clock,
                     )
                     submitted += int(result is not None)
                 elif conditional_count < self.cfg.max_entries_per_scan:
@@ -382,6 +448,7 @@ class Pipeline:
             "feed": self.cfg.data_feed,
             "event_calendar": calendar_ok,
             "rejection_counts": dict(failures),
+            "plan_failure_counts": dict(plan_failures),
             "setup_pass_counts": dict(pattern_counts),
             "pattern_evaluated": sum("patterns" in d for d in diagnostics),
             "pattern_matched_symbols": sum(

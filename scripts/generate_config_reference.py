@@ -48,6 +48,7 @@ notes = {
     "max_quote_age_seconds": "Age limit for quote at final risk check.",
     "entry_close_buffer_minutes": "No entry this many minutes before session close.",
     "universe_size": "Requested selected count, 1–1000; actual coverage is reported.",
+    "regular_etfs": "Optional JSON array of reviewed standard ETFs admitted in addition to the stock cap.",
     "sector_map_path": "Optional JSON override for the bundled sector map; unclassified names use UNKNOWN.",
     "batch_size": "Symbols per market-data request batch.",
     "request_interval_seconds": "Minimum interval per provider client; calls are sequential.",
@@ -63,7 +64,14 @@ notes = {
     "earnings_blackout_sessions": "No new entry within this many sessions of scheduled earnings.",
     "event_discovery_limit": "Recent-earnings symbols with release-news retrieval per scan; audited coverage cap.",
     "macro_calendar_enabled": "Optional Finnhub economic-calendar entitlement; strict timestamp checks.",
-    "ai_enabled": "Allow programmatic billed AI review; false cannot authorize entries.",
+    "entry_engine": "PRICE_ACTION or the preserved LEGACY comparison scanner.",
+    "entry_timeframe": "Default confirmation: 5Min, 15Min, 1Hour, 1Hour+15Min, or 1Day.",
+    "setup_timeframes": "JSON mapping from enabled setup names to confirmation overrides.",
+    "enabled_setups": "JSON array of independently evaluated price-action setup names.",
+    "exit_policy": "STRUCTURE, VOLATILITY, or FIXED initial bracket construction.",
+    "critical_events_path": "Optional path to operator-verified critical adverse event records. A configured unreadable or malformed registry blocks entries.",
+    "research_mode": "TECHNICAL_ONLY, TECHNICAL_WITH_AI_RISK_FILTER, or MANDATORY_AI_APPROVAL.",
+    "ai_enabled": "Allow billed AI reviews when selected by RESEARCH_MODE.",
     "ai_max_calls_daily": "UTC daily call cap, durable and pessimistic after timeout.",
     "ai_daily_budget_usd": "Estimated UTC daily spend cap; also set provider-side limits.",
     "ai_input_usd_per_million": "Uncached input rate for GPT-5.4; update when changing model or pricing.",
@@ -99,13 +107,17 @@ env = [
     "# Never enable execution before reviewing TEST_REPORT.md and OPERATIONS.md.",
 ]
 for name, field in Settings.model_fields.items():
-    value = field.default
+    value = field.get_default(call_default_factory=True)
     if isinstance(value, SecretStr):
         value = ""
     if isinstance(value, Path):
         value = str(value)
-    encoded = json.dumps(value) if isinstance(value, str) else str(value).lower()
-    env.append(f"{name.upper()}={encoded}")
+    encoded = json.dumps(value) if isinstance(value, (str, tuple, dict)) else str(value).lower()
+    if value is None:
+        encoded = "(unset)"
+        env.append(f"# {name.upper()}=")
+    else:
+        env.append(f"{name.upper()}={encoded}")
     rows.append(f"| `{name.upper()}` | `{encoded}` | {notes[name]} |")
 rows += [
     "",
@@ -115,9 +127,9 @@ rows += [
     "",
     "GPT-5.4 is the preferred model. Its standard short-context rates were verified on 2026-11-22: $2.50 per million input tokens and $15 per million output tokens (https://developers.openai.com/api/docs/models/gpt-5.4). Cost reservations remain conservative: they estimate input tokens from bytes, include schema overhead and the output ceiling, and are not refunded. The $1 daily budget can therefore stop before 30 calls. Sharing allowances may reduce the provider bill but do not disable this local guard. The request does not set reasoning effort; GPT-5.4 currently defaults to none. Revalidate output limits, latency and rates before changing model or reasoning settings.",
     "",
-    "Paper execution gates are cumulative: mode `paper-execute`, `PAPER_ORDERS_ENABLED=true`, `PAPER_ONLY_ACK=YES_PAPER_ONLY`, `EXECUTION_VALIDATED_ACK=PAPER_CHECKS_REVIEWED`, valid paper credentials, durable state, and all normal technical/AI/risk gates. IEX additionally requires `IEX_EXECUTION_ACK=I_ACCEPT_IEX_LIMITATIONS`. None are set by this delivery.",
+    "Paper execution gates are cumulative: mode `paper-execute`, `PAPER_ORDERS_ENABLED=true`, `PAPER_ONLY_ACK=YES_PAPER_ONLY`, `EXECUTION_VALIDATED_ACK=PAPER_CHECKS_REVIEWED`, valid paper credentials, durable state, and all normal technical, selected research mode, and risk gates. IEX additionally requires `IEX_EXECUTION_ACK=I_ACCEPT_IEX_LIMITATIONS`. None are set by this delivery.",
     "",
-    "Do not disable `REQUIRE_EVENT_CALENDAR` just to generate trades. Disabling it is an explicit research/operational choice with missing event-risk protection. Keep it true for guarded execution.",
+    "Do not disable `REQUIRE_EVENT_CALENDAR` just to generate trades. Disabling it is a research choice with missing event-risk protection. The broker requires a valid upcoming calendar before submitting a paper entry.",
     "",
     "The legacy `ENABLE_TIME_EXITS`, `TIME_EXIT_CALENDAR_DAYS`, `ENABLE_TRAILING_STOPS` and `EARNINGS_DATES_JSON` switches no longer control the supported application. Time exits now default to 15 sessions. The preserved low-level legacy replay still accepts its explicit calendar-day argument for comparison.",
 ]

@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -53,6 +53,18 @@ def _main(argv=None):
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--strategy", choices=["technical", "event", "ai"], default="technical")
     parser.add_argument("--ack", default="")
+    parser.add_argument("--price-action-matrix", action="store_true")
+    parser.add_argument(
+        "--every-bar", action="store_true", help="Matrix sensitivity at five-minute cadence"
+    )
+    parser.add_argument(
+        "--boundaries",
+        nargs=4,
+        type=date.fromisoformat,
+        metavar="NY_DATE",
+        help="Start dates of development, validation, holdout, and exclusive end",
+    )
+    parser.add_argument("--symbols", nargs="+", help="Explicit read-only replay universe")
     parser.add_argument(
         "--compare", action="store_true", help="Compare technical/event/AI and cost sensitivity"
     )
@@ -60,7 +72,31 @@ def _main(argv=None):
     if args.mode == "test":
         configure(Settings.model_construct(), args.mode)
         return subprocess.call([sys.executable, "-m", "pytest"])
+    if args.boundaries and (
+        not args.price_action_matrix or sorted(set(args.boundaries)) != args.boundaries
+    ):
+        parser.error("--boundaries requires a matrix and four increasing dates")
+    if args.price_action_matrix and (args.mode != "replay" or args.compare):
+        parser.error("--price-action-matrix is an alternative replay comparison")
     configured = False
+
+    def run_replay(intra, daily, cfg, archive):
+        import pandas as pd
+
+        from .research import compare, price_action_matrix, replay
+
+        if args.price_action_matrix:
+            boundaries = [pd.Timestamp(d, tz="America/New_York") for d in args.boundaries or ()]
+            periods = list(
+                zip(("development", "validation", "holdout"), boundaries, boundaries[1:])
+            )
+            return price_action_matrix(
+                intra, daily, cfg, archive, periods, scheduled=not args.every_bar
+            )
+        if args.compare:
+            return compare(intra, daily, cfg, archive)
+        return replay(intra, daily, cfg, args.strategy, archive)
+
     try:
         cfg = Settings()
         configure(cfg, args.mode)
@@ -86,15 +122,11 @@ def _main(argv=None):
             )
             return 0
         if args.mode == "replay" and args.fixture:
-            from .research import compare, fixture_frames, replay
+            from .research import fixture_frames
 
             intra, daily = fixture_frames(args.fixture)
             archive = json.loads(args.archive.read_text()) if args.archive else None
-            result = (
-                compare(intra, daily, cfg, archive)
-                if args.compare
-                else replay(intra, daily, cfg, args.strategy, archive)
-            )
+            result = run_replay(intra, daily, cfg, archive)
             print(json.dumps(result, default=str))
             return 0
         if args.mode == "check-ai":
@@ -111,7 +143,7 @@ def _main(argv=None):
         if args.mode == "paper-execute":
             cfg.execution_gate(args.mode)
         if args.mode == "paper-order-smoke":
-            # Full normal gates, technical signal, evidence and AI approval still apply.
+            # Full entry and configured research gates also apply to smoke orders.
             if args.ack != "SUBMIT_TINY_PAPER_ORDER":
                 raise ValueError(
                     "Smoke test requires --ack SUBMIT_TINY_PAPER_ORDER plus all execution gates"
@@ -177,11 +209,9 @@ def _main(argv=None):
                     )
                     return 0
                 if args.mode == "replay":
-                    from .research import compare, replay
-
                     if not 10 <= args.days <= 2000:
                         raise ValueError("Replay --days must be between 10 and 2000")
-                    symbols = list(STOCK_TICKERS)
+                    symbols = args.symbols or list(STOCK_TICKERS)
                     intra = data.bars(symbols, now - timedelta(days=args.days), now)
                     daily = data.bars(
                         symbols + ["SPY", "QQQ", "IWM"],
@@ -192,11 +222,7 @@ def _main(argv=None):
                     if not intra:
                         raise ValueError("No replay market data")
                     archive = json.loads(args.archive.read_text()) if args.archive else None
-                    result = (
-                        compare(intra, daily, cfg, archive)
-                        if args.compare
-                        else replay(intra, daily, cfg, args.strategy, archive)
-                    )
+                    result = run_replay(intra, daily, cfg, archive)
                     print(json.dumps(result, default=str))
                     return 0
                 reporter = Reporter(cfg, store)

@@ -65,6 +65,7 @@ class Universe:
             raise ValueError("Sector map must contain symbol-to-nonempty-sector strings")
         identity = [
             STOCK_TICKERS,
+            self.cfg.regular_etfs,
             self.cfg.universe_size,
             self.cfg.min_daily_bars,
             self.cfg.min_price,
@@ -95,7 +96,8 @@ class Universe:
             GetAssetsRequest(status=AssetStatus.ACTIVE, asset_class=AssetClass.US_EQUITY),
         )
         raw_count = len(assets)
-        requested = set(STOCK_TICKERS)
+        etfs = set(self.cfg.regular_etfs)
+        requested = set(STOCK_TICKERS) | etfs
         assets = [asset for asset in assets if asset.symbol in requested]
         matched_count = len(assets)
         eligible_assets, metadata_failures = [], Counter()
@@ -159,7 +161,9 @@ class Universe:
                     continue
             rejected.append({"symbol": asset.symbol, "reason": reason, **metrics})
         selected.sort(key=lambda x: (-x["median_daily_dollar_volume"], x["symbol"]))
-        result = selected[: self.cfg.universe_size]
+        stocks = [row for row in selected if row["symbol"] not in etfs]
+        funds = [row for row in selected if row["symbol"] in etfs]
+        result = stocks[: self.cfg.universe_size] + funds
         self.store.put(key, result)
         self.store.audit(
             "universe",

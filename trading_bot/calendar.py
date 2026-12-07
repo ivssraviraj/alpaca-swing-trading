@@ -76,3 +76,46 @@ def coverage(frame):
         "expected": expected,
         "fraction": min(1.0, len(frame) / expected) if expected else 0.0,
     }
+
+
+def session_candles(frame, now, minutes):
+    """Aggregate aligned, complete five-minute constituents within each NYSE session."""
+    if minutes not in (5, 15, 60):
+        raise ValueError("Unsupported aggregation interval")
+    source = regular_completed(frame, now)
+    columns = ["open", "high", "low", "close", "volume", "completed_at"]
+    if source.empty:
+        return pd.DataFrame(columns=columns)
+    start = source.index[0].tz_convert(NY).date()
+    end = source.index[-1].tz_convert(NY).date()
+    output = []
+    delta = pd.Timedelta(minutes=minutes)
+    base = pd.Timedelta(minutes=5)
+    for row in schedule(str(start), str(end)).itertuples():
+        opened, closed = row.market_open, row.market_close
+        session = source.loc[(source.index >= opened) & (source.index < closed), columns[:-1]]
+        if session.empty:
+            continue
+        offset = session.index - opened
+        session = session.loc[(offset % base == pd.Timedelta(0))].dropna()
+        if minutes == 5:
+            output.append(session.assign(completed_at=session.index + base))
+            continue
+        groups = (session.index - opened) // delta
+        grouped = session.groupby(groups)
+        aggregate = grouped.agg(
+            open=("open", "first"),
+            high=("high", "max"),
+            low=("low", "min"),
+            close=("close", "last"),
+            volume=("volume", "sum"),
+        )
+        aggregate.index = pd.DatetimeIndex(opened + aggregate.index * delta)
+        endings = (aggregate.index + delta).where(aggregate.index + delta <= closed, closed)
+        aggregate["completed_at"] = endings
+        required = (endings - aggregate.index) // base
+        complete = (required == grouped.size().to_numpy()) & (
+            endings + pd.Timedelta(seconds=30) <= now
+        )
+        output.append(aggregate.loc[complete])
+    return pd.concat(output) if output else pd.DataFrame(columns=columns)

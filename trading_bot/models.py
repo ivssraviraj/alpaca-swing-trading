@@ -148,7 +148,7 @@ class Approval(Model):
 
 class OrderPlan(Model):
     candidate: Candidate
-    approval: Approval
+    approval: Approval | None
     quantity: int = Field(gt=0)
     limit_price: float = Field(gt=0)
     validated_at: AwareDatetime

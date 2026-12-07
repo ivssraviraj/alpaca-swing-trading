@@ -6,6 +6,17 @@ from typing import Literal
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+Setup = Literal[
+    "support_bounce",
+    "breakout",
+    "breakout_retest",
+    "pullback",
+    "trend_continuation",
+    "relative_strength_breakout",
+    "gap_and_go",
+]
+Timeframe = Literal["1Day", "1Hour", "15Min", "5Min", "1Hour+15Min"]
+
 PAPER_URL = "https://paper-api.alpaca.markets"
 
 
@@ -51,6 +62,7 @@ class Settings(BaseSettings):
     max_quote_age_seconds: int = Field(60, ge=1, le=120)
     entry_close_buffer_minutes: int = Field(25, ge=10)
     universe_size: int = Field(100, ge=1, le=1000)
+    regular_etfs: tuple[Literal["SPY", "QQQ", "IWM", "IVV", "VOO", "VTI"], ...] = ()
     sector_map_path: str = ""
     batch_size: int = Field(50, ge=1, le=200)
     request_interval_seconds: float = Field(0.35, ge=0)
@@ -66,6 +78,23 @@ class Settings(BaseSettings):
     earnings_blackout_sessions: int = Field(2, ge=1, le=5)
     event_discovery_limit: int = Field(20, ge=1, le=100)
     macro_calendar_enabled: bool = False
+    entry_engine: Literal["PRICE_ACTION", "LEGACY"] = "PRICE_ACTION"
+    entry_timeframe: Timeframe = "5Min"
+    setup_timeframes: dict[Setup, Timeframe] = Field(default_factory=dict)
+    enabled_setups: tuple[Setup, ...] = (
+        "support_bounce",
+        "breakout",
+        "breakout_retest",
+        "pullback",
+        "trend_continuation",
+        "relative_strength_breakout",
+        "gap_and_go",
+    )
+    exit_policy: Literal["FIXED", "STRUCTURE", "VOLATILITY"] = "STRUCTURE"
+    critical_events_path: Path | None = None
+    research_mode: Literal[
+        "TECHNICAL_ONLY", "TECHNICAL_WITH_AI_RISK_FILTER", "MANDATORY_AI_APPROVAL"
+    ] = "TECHNICAL_ONLY"
     ai_enabled: bool = False
     ai_max_calls_daily: int = Field(30, ge=0)
     ai_daily_budget_usd: float = Field(1, ge=0)

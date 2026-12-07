@@ -18,7 +18,7 @@ def prior_daily(frame, now):
     return frame[frame.index.tz_convert(NY).date < pd.Timestamp(now).tz_convert(NY).date()]
 
 
-def regime(daily, now, events=(), macro_ok=False):
+def regime(daily, now, events=(), macro_ok=False, *, weekly=True):
     evidence, votes = {}, []
     for symbol in ("SPY", "QQQ", "IWM"):
         frame = prior_daily(
@@ -28,6 +28,16 @@ def regime(daily, now, events=(), macro_ok=False):
             evidence[symbol] = "unavailable"
             continue
         close = frame.close
+        if weekly:
+            week_start = pd.Timestamp(now).tz_convert(NY).normalize()
+            week_start = week_start - pd.DateOffset(days=week_start.weekday())
+            completed_weeks = (
+                frame.loc[frame.index < week_start].close.resample("W-FRI").last().dropna()
+            )
+            if len(completed_weeks) >= 8:
+                evidence[symbol + "_weekly_close_vs_sma8"] = float(
+                    completed_weeks.iloc[-1] / completed_weeks.tail(8).mean() - 1
+                )
         trend = float(close.iloc[-1] / close.tail(50).mean() - 1)
         votes.append(trend > 0)
         evidence[symbol + "_vs_sma50"] = trend
@@ -179,7 +189,7 @@ def setup_flags(frame, daily, relative, earnings_recent, diagnostics=None):
     }
 
 
-def scan(
+def legacy_scan(
     symbol,
     name,
     intraday,
@@ -334,3 +344,41 @@ def scan(
         setups=[c.setup for c in candidates],
     )
     return candidates
+
+
+def scan(
+    symbol,
+    name,
+    intraday,
+    daily,
+    benchmark,
+    events,
+    market_regime,
+    settings,
+    now,
+    sector="UNKNOWN",
+    diagnostics=None,
+):
+    if settings.entry_engine == "LEGACY":
+        return legacy_scan(
+            symbol,
+            name,
+            intraday,
+            daily,
+            benchmark,
+            events,
+            market_regime,
+            settings,
+            now,
+            sector,
+            diagnostics,
+        )
+    from .entries import price_action_scan
+
+    return price_action_scan(
+        symbol, name, intraday, daily, benchmark, market_regime, settings, now, sector, diagnostics
+    )
+
+
+def rank_candidate(candidate):
+    return -candidate.score, candidate.symbol, candidate.setup

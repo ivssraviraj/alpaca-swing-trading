@@ -1,21 +1,22 @@
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from decimal import Decimal
 
 from strategy import shares_for_trade
 
-from .ai import validate_approval
+from .ai import validate_research
 from .calendar import entry_session
 from .diagnostics import emit, traced
 from .evidence import imminent_earnings
-from .models import Approval, Candidate, OrderPlan, Portfolio, Quote
+from .models import Approval, Candidate, Event, OrderPlan, Portfolio, Quote
 
 
 @traced("risk.plan_order")
 def plan_order(
     candidate: Candidate,
-    approval: Approval,
+    approval: Approval | None,
     news,
     quote: Quote,
     portfolio: Portfolio,
@@ -25,7 +26,7 @@ def plan_order(
     calendar_ok=False,
     correlations=None,
 ) -> OrderPlan:
-    validate_approval(approval, candidate, news, now, settings, events=events)
+    validate_research(approval, candidate, news, now, settings, events)
     qty = size_candidate(
         candidate, quote, portfolio, settings, now, events, calendar_ok, correlations
     )
@@ -93,7 +94,13 @@ def size_candidate(
         raise ValueError("Expired technical signal")
     if settings.require_event_calendar and not calendar_ok:
         raise ValueError("Upcoming earnings calendar unavailable")
-    if imminent_earnings(candidate.symbol, events, now, settings.earnings_blackout_sessions):
+    check_critical_events(candidate.symbol, events, now, settings)
+    if imminent_earnings(
+        candidate.symbol,
+        (e for e in events if e.known_at <= now),
+        now,
+        settings.earnings_blackout_sessions,
+    ):
         raise ValueError("Imminent earnings binary risk")
     if any(
         e.kind == "macro"
@@ -162,3 +169,31 @@ def size_candidate(
         regime_multiplier=candidate.regime.size_multiplier,
     )
     return qty
+
+
+def check_critical_events(symbol, events, now, settings):
+    """Operator-verified restrictions stay active until explicitly removed from the registry."""
+    if settings.critical_events_path is not None:
+        try:
+            raw = json.loads(settings.critical_events_path.read_text())
+            if not isinstance(raw, list):
+                raise ValueError("Expected a list of verified events")
+            registry = [Event.model_validate(item) for item in raw]
+            if any(
+                e.kind != "critical_adverse"
+                or not e.source.strip()
+                or not e.url.startswith("https://")
+                for e in registry
+            ):
+                raise ValueError("Invalid verified critical-risk record")
+            events = [*events, *registry]
+        except (OSError, ValueError) as exc:
+            raise ValueError("Critical-risk registry unavailable or invalid") from exc
+    if any(
+        event.kind == "critical_adverse"
+        and event.symbol in {symbol, "MARKET"}
+        and event.known_at <= now
+        and event.event_at <= now
+        for event in events
+    ):
+        raise ValueError("Verified critical adverse event")

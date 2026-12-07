@@ -93,6 +93,31 @@ def validate_approval(approval, candidate, news, now, settings, historical=False
         raise ValueError("Unverified model citation")
 
 
+def validate_research(approval, candidate, news, now, settings, events=()):
+    mode = settings.research_mode
+    if mode == "MANDATORY_AI_APPROVAL":
+        if approval is None:
+            raise ValueError("Mandatory AI approval unavailable")
+        validate_approval(approval, candidate, news, now, settings, events=events)
+    elif mode == "TECHNICAL_WITH_AI_RISK_FILTER" and approval is not None:
+        decision = approval.decision
+        cited = {
+            fingerprint(Evidence.model_validate(n.model_dump(include=set(Evidence.model_fields))))
+            for n in news
+        }
+        if (
+            approval.candidate_hash == fingerprint(candidate.model_dump(mode="json"))
+            and approval.evidence_hash == evidence_hash(news)
+            and approval.context_hash == context_hash(events, candidate.symbol)
+            and decision.symbol == candidate.symbol
+            and approval.evaluated_at <= now < decision.approval_expires_at <= candidate.expires_at
+            and decision.critical_risks
+            and decision.evidence
+            and all(fingerprint(e) in cited for e in decision.evidence)
+        ):
+            raise ValueError("AI risk filter flagged a critical risk in supplied sources")
+
+
 class AIService:
     def __init__(self, settings, store, client=None):
         self.cfg, self.store, self.client = settings, store, client
@@ -119,11 +144,18 @@ class AIService:
         events = [
             e for e in events if e.symbol in {candidate.symbol, "MARKET"} and e.known_at <= now
         ]
+        prompt = SYSTEM
+        if self.cfg.research_mode == "TECHNICAL_WITH_AI_RISK_FILTER":
+            prompt += (
+                "\nIn this mode assess adverse risk only. Ordinary negatives, a lack of bullish "
+                "catalyst or missing optional data are not critical risks. Flag only concrete, "
+                "material threats supported by exact cited supplied evidence."
+            )
         candidate_hash = fingerprint(candidate.model_dump(mode="json"))
         news_hash = evidence_hash(news)
         event_hash = context_hash(events, candidate.symbol)
         key = "approval:" + fingerprint(
-            [candidate_hash, news_hash, event_hash, self.cfg.openai_model, SYSTEM]
+            [candidate_hash, news_hash, event_hash, self.cfg.openai_model, prompt]
         )
         cached = self.store.get(key)
         if cached:
@@ -171,7 +203,7 @@ class AIService:
         # UTF-8 bytes conservatively upper-bound input token count; include schema overhead.
         schema_bytes = len(json.dumps(Decision.model_json_schema()).encode())
         reserve = (
-            (len(package.encode()) + len(SYSTEM.encode()) + schema_bytes + 4096)
+            (len(package.encode()) + len(prompt.encode()) + schema_bytes + 4096)
             * self.cfg.ai_input_usd_per_million
             + self.cfg.ai_max_output_tokens * self.cfg.ai_output_usd_per_million
         ) / 1000000
@@ -186,7 +218,7 @@ class AIService:
         try:
             response = self.client.responses.parse(
                 model=self.cfg.openai_model,
-                input=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": package}],
+                input=[{"role": "system", "content": prompt}, {"role": "user", "content": package}],
                 text_format=Decision,
                 max_output_tokens=self.cfg.ai_max_output_tokens,
                 store=False,

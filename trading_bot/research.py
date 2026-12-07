@@ -11,12 +11,14 @@ from pathlib import Path
 import pandas as pd
 
 from .ai import validate_approval
-from .calendar import NY, coverage, held_sessions, regular_completed
+from .calendar import NY, coverage, held_sessions, regular_completed, session_bounds
 from .diagnostics import emit, safe_value, traced
+from .entries import record_outcome
+from .exits import managed_exit
 from .models import Approval, Candidate, Event, News, Portfolio, Quote
 from .pipeline import correlations
 from .risk import size_candidate
-from .signals import prior_daily, regime, scan
+from .signals import prior_daily, rank_candidate, regime, scan
 
 
 @dataclass
@@ -28,7 +30,18 @@ class SimPosition:
 
 
 @traced("research.replay")
-def replay(intraday, daily, settings, mode="technical", archive=None):
+def replay(
+    intraday,
+    daily,
+    settings,
+    mode="technical",
+    archive=None,
+    *,
+    start=None,
+    end_before=None,
+    scheduled=False,
+    scanner=scan,
+):
     emit(
         "replay_started",
         "INFO",
@@ -54,15 +67,23 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
         return result
     if not intraday:
         raise ValueError("No replay data")
+    legacy = settings.entry_engine == "LEGACY"
+    if mode in {"event", "ai"}:
+        legacy = True
+        settings = settings.model_copy(update={"entry_engine": "LEGACY"})
     end = max(f.index[-1] for f in intraday.values() if not f.empty) + timedelta(days=1)
     intraday = {s: regular_completed(f, end) for s, f in intraday.items()}
     events = [Event.model_validate(e) for e in archive.get("events", [])]
     identities = archive.get("identities", {})
     indexes = {s: {t: i for i, t in enumerate(f.index)} for s, f in intraday.items()}
     times = sorted(set().union(*(set(f.index) for f in intraday.values())))
+    if start is not None:
+        times = [t for t in times if t >= start]
+    if end_before is not None:
+        times = [t for t in times if t < end_before]
     queued, positions, marks = {}, {}, {}
     trades, curve, funnel = [], [], Counter()
-    scan_failures, scan_examples = Counter(), {}
+    scan_failures, setup_failures, scan_examples = Counter(), Counter(), {}
     cash, realized = settings.strategy_capital_usd, 0.0
     cost = (settings.slippage_bps + settings.spread_bps / 2) / 10000
     regime_cache, daily_cache = {}, {}
@@ -111,16 +132,32 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
             if symbol not in rows:
                 continue
             row, c = rows[symbol], pos.candidate
-            if held_sessions(pos.opened, when) >= c.max_hold_sessions:
-                close(symbol, when, float(row.open), "time")
-            elif row.low <= c.stop:
+            reason = (
+                ("time" if held_sessions(pos.opened, when) >= c.max_hold_sessions else None)
+                if legacy
+                else managed_exit(
+                    c,
+                    pos.opened,
+                    now,
+                    visible_events,
+                    prior_daily(daily[symbol], now) if symbol in daily else None,
+                    settings,
+                )
+            )
+            if reason:
+                close(symbol, when, float(row.open), reason)
+            elif not legacy and row.open <= c.stop:
+                close(symbol, when, float(row.open), "stop_gap")
+            elif not legacy and row.open >= c.target:
+                close(symbol, when, c.target, "target_gap")
+            elif legacy and row.low <= c.stop:
                 close(
                     symbol,
                     when,
                     min(float(row.open), c.stop),
                     "stop_both_touched" if row.high >= c.target else "stop",
                 )
-            elif row.high >= c.target:
+            elif legacy and row.high >= c.target:
                 close(symbol, when, c.target, "target")
             else:
                 continue
@@ -128,10 +165,10 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
         day = when.tz_convert("America/New_York").date()
         if day not in daily_cache:
             daily_cache[day] = {s: prior_daily(f, now) for s, f in daily.items()}
-            regime_cache[day] = regime(daily, now)
+            regime_cache[day] = regime(daily, now, weekly=not legacy)
         past_daily = daily_cache[day]
         entered = 0
-        for symbol, (c, available) in sorted(list(queued.items()), key=lambda x: -x[1][0].score):
+        for symbol, (c, available) in sorted(queued.items(), key=lambda x: rank_candidate(x[1][0])):
             if symbol not in rows or now < available:
                 continue
             del queued[symbol]
@@ -213,23 +250,49 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
             )
             entered += 1
             funnel["entries"] += 1
-            if rows[symbol].low <= c.stop:
+            if legacy and rows[symbol].low <= c.stop:
                 close(symbol, when, min(float(rows[symbol].open), c.stop), "entry_stop")
                 exited.add(symbol)
-            elif rows[symbol].high >= c.target:
+            elif legacy and rows[symbol].high >= c.target:
                 close(symbol, when, c.target, "entry_target")
                 exited.add(symbol)
+        if not legacy:
+            for symbol, pos in list(positions.items()):
+                if symbol not in rows:
+                    continue
+                row, c = rows[symbol], pos.candidate
+                if row.low <= c.stop:
+                    close(
+                        symbol,
+                        when,
+                        c.stop,
+                        "stop_both_touched" if row.high >= c.target else "stop",
+                    )
+                    exited.add(symbol)
+                elif row.high >= c.target:
+                    close(symbol, when, c.target, "target")
+                    exited.add(symbol)
         marks.update({s: float(r.close) for s, r in rows.items()})
-        for symbol in rows:
+        scan_at = now + timedelta(minutes=5, seconds=30)
+        scan_symbols = rows
+        if scheduled:
+            bounds = session_bounds(now)
+            scan_at = now + timedelta(minutes=3)
+            if bounds is None or (when - bounds[0]).total_seconds() % 900 != 0:
+                scan_symbols = {}
+        ranked = []
+        for symbol in scan_symbols:
+            if identities.get(symbol, {}).get("benchmark_only", False):
+                continue
             if symbol in positions or symbol in queued or symbol in exited or symbol not in daily:
                 continue
             i = indexes[symbol][when]
-            if i < 60:
+            if legacy and i < 60:
                 continue
-            available = now + timedelta(minutes=5, seconds=30)
+            available = scan_at
             identity = identities.get(symbol, {})
             diagnostic = {}
-            candidates = scan(
+            candidates = scanner(
                 symbol,
                 identity.get("name", symbol),
                 intraday[symbol].iloc[: i + 1].tail(150),
@@ -249,13 +312,24 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
                     examples = scan_examples.setdefault(reason, [])
                     if len(examples) < 3:
                         examples.append(safe_value(diagnostic))
+            for setup, failure in diagnostic.get("plan_failures", {}).items():
+                setup_failures[f"{setup}:{failure}"] += 1
             funnel["technical_candidates"] += len(candidates)
             if mode == "event":
                 candidates = [c for c in candidates if c.event_ids]
             if candidates:
-                c = max(candidates, key=lambda c: c.score)
-                queued[symbol] = c, available
-                funnel["queued"] += 1
+                c = (
+                    max(candidates, key=lambda c: c.score)
+                    if legacy
+                    else min(candidates, key=rank_candidate)
+                )
+                ranked.append(c)
+        ranked.sort(key=rank_candidate)
+        limit = len(ranked) if legacy and not scheduled else settings.shortlist_size
+        funnel["shortlist_excluded"] += max(0, len(ranked) - limit)
+        for c in ranked[:limit]:
+            queued[c.symbol] = c, scan_at
+            funnel["queued"] += 1
         equity = cash + sum(p.quantity * marks[s] for s, p in positions.items())
         curve.append(
             dict(
@@ -290,9 +364,27 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
         first = times[0].tz_convert(NY).date()
         last = times[-1].tz_convert(NY).date()
         benchmark = spy[(dates >= first) & (dates < last)]
+    elif benchmark is not None and times:
+        benchmark = benchmark.loc[(benchmark.index >= times[0]) & (benchmark.index <= times[-1])]
+    equity_series = pd.Series(
+        [p["equity"] for p in curve],
+        index=pd.DatetimeIndex([p["timestamp"] for p in curve], tz="UTC"),
+        dtype=float,
+    )
+    daily_equity = (
+        equity_series.tz_convert(NY).groupby(equity_series.index.tz_convert(NY).date).last()
+    )
+    returns = daily_equity.pct_change().dropna()
+    downside = returns.clip(upper=0).pow(2).mean() ** 0.5
+    elapsed = (times[-1] - times[0]).days if times else 0
     result = dict(
         status="COMPLETED",
         mode=mode,
+        entry_engine=settings.entry_engine,
+        entry_timeframe=settings.entry_timeframe,
+        enabled_setups=list(settings.enabled_setups),
+        exit_policy=settings.exit_policy,
+        scheduled_cadence=scheduled,
         symbols=len(intraday),
         bars=sum(map(len, intraday.values())),
         observed_from=str(times[0]) if times else None,
@@ -327,12 +419,27 @@ def replay(intraday, daily, settings, mode="technical", archive=None):
         exits=dict(Counter(t["reason"] for t in trades)),
         funnel=dict(funnel),
         scanner_rejection_counts=dict(scan_failures),
+        setup_plan_rejection_counts=dict(setup_failures),
+        annualized_return=(marked / settings.strategy_capital_usd) ** (365.25 / elapsed) - 1
+        if elapsed >= 90 and marked > 0
+        else None,
+        sharpe=float(returns.mean() / returns.std() * 252**0.5)
+        if len(returns) >= 20 and returns.std() > 0
+        else None,
+        sortino=float(returns.mean() / downside * 252**0.5)
+        if len(returns) >= 20 and downside > 0
+        else None,
         spy_buy_hold_return=(
             float(benchmark.close.iloc[-1] / benchmark.open.iloc[0] - 1)
             if benchmark is not None and len(benchmark)
             else None
         ),
-        coverage={s: coverage(f) for s, f in intraday.items()},
+        coverage={
+            s: coverage(f.loc[(f.index >= times[0]) & (f.index <= times[-1])])
+            for s, f in intraday.items()
+        }
+        if times
+        else {},
         slippage_bps=settings.slippage_bps,
         spread_bps=settings.spread_bps,
         fee_per_share=settings.fee_per_share,
@@ -379,3 +486,178 @@ def compare(intraday, daily, settings, archive=None):
         results["cost_sensitivity"][bps] = replay(intraday, daily, config, "technical", archive)
     (settings.reports_dir / "comparison.json").write_text(json.dumps(results, indent=2))
     return results
+
+
+def _matrix_scanner(setups):
+    """Share deterministic setup calculations, never positions or orders, between variants."""
+    cache = {}
+
+    def evaluate(
+        symbol,
+        name,
+        intra,
+        daily,
+        benchmark,
+        events,
+        market_regime,
+        settings,
+        now,
+        sector,
+        diagnostics,
+    ):
+        if settings.entry_engine == "LEGACY":
+            return scan(
+                symbol,
+                name,
+                intra,
+                daily,
+                benchmark,
+                events,
+                market_regime,
+                settings,
+                now,
+                sector,
+                diagnostics,
+            )
+        key = (
+            now,
+            symbol,
+            settings.entry_timeframe,
+            settings.exit_policy,
+            settings.max_hold_sessions,
+            settings.no_chase_fraction,
+            settings.max_stop_fraction,
+        )
+        if key not in cache:
+            all_settings = settings.model_copy(update={"enabled_setups": setups})
+            detail = {}
+            candidates = scan(
+                symbol,
+                name,
+                intra,
+                daily,
+                benchmark,
+                events,
+                market_regime,
+                all_settings,
+                now,
+                sector,
+                detail,
+            )
+            cache[key] = candidates, detail
+        candidates, detail = cache[key]
+        active = settings.enabled_setups
+        picks = [c for c in candidates if c.setup in active]
+        diagnostics.update(detail)
+        if "patterns" in detail:
+            patterns = {k: v for k, v in detail["patterns"].items() if k in active}
+            failures = {
+                k: v
+                for k, v in detail["plan_failures"].items()
+                if k in active or k == settings.entry_timeframe
+            }
+            record_outcome(diagnostics, picks, patterns, failures)
+        return picks
+
+    return evaluate
+
+
+def price_action_matrix(intraday, daily, settings, archive, periods=(), *, scheduled=True):
+    """Run frozen configurations independently, with warmup observations and reset capital."""
+    if settings.critical_events_path is not None:
+        raise ValueError("Use timestamped critical events in the historical archive for research")
+    experiments = {}
+    for label, start, end in periods or (("sample", None, None),):
+        configurations = [("legacy", {"entry_engine": "LEGACY"})]
+        for timeframe in ("1Day", "1Hour", "15Min", "5Min", "1Hour+15Min"):
+            for setup in ("combined", *settings.enabled_setups):
+                if timeframe == "1Day" and setup == "gap_and_go":
+                    continue
+                configurations.append(
+                    (
+                        f"{timeframe}/{setup}",
+                        {
+                            "entry_engine": "PRICE_ACTION",
+                            "entry_timeframe": timeframe,
+                            "setup_timeframes": {},
+                            "enabled_setups": settings.enabled_setups
+                            if setup == "combined"
+                            else (setup,),
+                        },
+                    )
+                )
+        for policy in ("FIXED", "VOLATILITY"):
+            configurations.append(
+                (
+                    f"5Min/exit-{policy.lower()}",
+                    {
+                        "entry_engine": "PRICE_ACTION",
+                        "entry_timeframe": "5Min",
+                        "setup_timeframes": {},
+                        "exit_policy": policy,
+                    },
+                )
+            )
+        configurations.append(
+            (
+                "5Min/exit-breakdown",
+                {
+                    "entry_engine": "PRICE_ACTION",
+                    "entry_timeframe": "5Min",
+                    "setup_timeframes": {},
+                    "technical_exit_enabled": True,
+                },
+            )
+        )
+        configurations.append(
+            (
+                "5Min/hold-10",
+                {
+                    "entry_engine": "PRICE_ACTION",
+                    "entry_timeframe": "5Min",
+                    "setup_timeframes": {},
+                    "max_hold_sessions": 10,
+                },
+            )
+        )
+        for name, override in (
+            ("stop-cap-9pct", {"max_stop_fraction": 0.09}),
+            ("no-chase-25bps", {"no_chase_fraction": 0.0025}),
+            ("shortlist-10", {"shortlist_size": 10}),
+        ):
+            configurations.append(
+                (
+                    f"5Min/filter-{name}",
+                    {
+                        **override,
+                        "entry_engine": "PRICE_ACTION",
+                        "entry_timeframe": "5Min",
+                        "setup_timeframes": {},
+                    },
+                )
+            )
+        experiments[label] = {}
+        scanner = _matrix_scanner(settings.enabled_setups)
+        for name, overrides in configurations:
+            cfg = settings.model_copy(
+                update={
+                    **overrides,
+                    "reports_dir": settings.reports_dir / label / name,
+                    "research_mode": "TECHNICAL_ONLY",
+                    "strategy_capital_usd": 25000,
+                }
+            )
+            experiments[label][name] = replay(
+                intraday,
+                daily,
+                cfg,
+                archive=archive,
+                start=start,
+                end_before=end,
+                scheduled=scheduled,
+                scanner=scanner,
+            )
+    (settings.reports_dir / "price_action_matrix.json").write_text(
+        json.dumps(experiments, indent=2) + "\n"
+    )
+    return experiments

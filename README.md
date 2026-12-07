@@ -1,15 +1,11 @@
-# Alpaca AI-reviewed swing trading
+# Alpaca price-action swing trading
 
-**READY FOR OBSERVATION after read-only credential checks. Paper execution remains disabled.**
-The application is implemented and locally tested; real Alpaca/OpenAI, PostgreSQL,
-Sheets, and webhook validation is still required. See [TEST_REPORT.md](TEST_REPORT.md)
-and [ACCEPTANCE.md](ACCEPTANCE.md) for the exact boundary. No profitability is established.
-
-This Python application owns the workflow: broker reconciliation → daily liquid
-universe → completed-candle technical signals → retrieved evidence → programmatic
-OpenAI review → deterministic risk checks → guarded Alpaca **paper** brackets →
-confirmed-fill ledger. The existing ChatGPT tasks, Investing portfolio, simulated
-swing history, and legacy NVT trade are separate and were not modified.
+The engine scans liquid US stocks for independently confirmed long setups. The
+default research mode uses price action and deterministic risk checks. Optional
+AI risk review and the original mandatory-approval baseline are configurable.
+Authorized Alpaca paper brackets and broker reconciliation share the same risk
+rules. See [STRATEGY.md](STRATEGY.md) and [BACKTEST_REPORT.md](BACKTEST_REPORT.md)
+for the implementation and evidence.
 
 ## Local setup
 
@@ -51,7 +47,7 @@ Run the complete offline fixture research without secrets:
 ```bash
 python -m trading_bot replay --fixture tests/fixtures/market.json --archive tests/fixtures/events.json
 python -m trading_bot replay --fixture tests/fixtures/market.json --strategy ai
-python -m trading_bot replay --fixture tests/fixtures/market.json --archive tests/fixtures/events.json --compare
+python -m trading_bot replay --fixture tests/fixtures/market.json --archive tests/fixtures/events.json --price-action-matrix --every-bar
 python -m scripts.benchmark_scan
 ```
 
@@ -91,7 +87,7 @@ report can include funds and other instruments under `reference_unverified`.
 
 `PAPER_ORDERS_ENABLED=false`, `AI_ENABLED=false`, `SHEETS_ENABLED=false`; no
 notification destination is assumed. `paper-execute` needs every documented gate,
-an available earnings calendar by default, evidence-bound affirmative AI approval,
+an available earnings calendar, the configured research mode,
 fresh data/quotes, isolated ownership, sufficient risk capacity, and persistent state.
 `PAPER_ONLY_ACK` never authorizes live trading. The only supported broker endpoint
 is `https://paper-api.alpaca.markets`; no live fallback exists.
@@ -137,7 +133,7 @@ cancellation races, and broker outages remain important external acceptance test
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): module boundaries, state, audit schema
 - [FUTURE_ENHANCEMENTS.md](FUTURE_ENHANCEMENTS.md): prioritized quantitative engine roadmap, research validation, data efficiency, and staged Sheets/ChatGPT research
-- [STRATEGY.md](STRATEGY.md): nine setups, AI criteria, costs and risk limits
+- [STRATEGY.md](STRATEGY.md): seven price-action setups, research modes, costs and risk limits
 - [CONFIGURATION.md](CONFIGURATION.md): every environment variable and default
 - [OPERATIONS.md](OPERATIONS.md): ownership, failures, recovery, notification policy
 - [BACKTEST_REPORT.md](BACKTEST_REPORT.md): executed research and limitations

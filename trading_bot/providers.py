@@ -16,7 +16,7 @@ from alpaca.data.requests import StockBarsRequest, StockLatestQuoteRequest
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from alpaca.trading.client import TradingClient
 
-from .calendar import regular_completed
+from .calendar import regular_completed, session_candles
 from .config import PAPER_URL
 from .diagnostics import emit, error_details, register_secrets, traced
 from .models import Quote
@@ -137,7 +137,21 @@ class MarketData:
         self.client, self.cfg, self.store = client, settings, store
 
     @traced("market_data.bars")
-    def bars(self, symbols, start, end, daily=False):
+    def bars(self, symbols, start, end, daily=False, *, timeframe=None):
+        # Derive intraday intervals from the same split-adjusted five-minute feed
+        # used by replay. Native hourly buckets need not start at the NYSE open.
+        if timeframe is not None:
+            if timeframe not in {"1Day", "5Min", "15Min", "1Hour"} or (
+                daily and timeframe != "1Day"
+            ):
+                raise ValueError("Unsupported or conflicting market-data timeframe")
+            if timeframe in {"15Min", "1Hour"}:
+                base = self.bars(symbols, start, end)
+                minutes = 15 if timeframe == "15Min" else 60
+                return {
+                    symbol: session_candles(frame, end, minutes) for symbol, frame in base.items()
+                }
+            daily = timeframe == "1Day"
         result, missing = {}, []
         for batch_number, batch in enumerate(batches(symbols, self.cfg.batch_size), 1):
             emit(

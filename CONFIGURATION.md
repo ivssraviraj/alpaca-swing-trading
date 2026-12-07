@@ -46,12 +46,12 @@ Malformed typed values and unsafe endpoints fail closed. Run `python -m trading_
 | `MAX_QUOTE_AGE_SECONDS` | `60` | Age limit for quote at final risk check. |
 | `ENTRY_CLOSE_BUFFER_MINUTES` | `25` | No entry this many minutes before session close. |
 | `UNIVERSE_SIZE` | `100` | Requested selected count, 1–1000; actual coverage is reported. |
+| `REGULAR_ETFS` | `[]` | Optional JSON array of reviewed standard ETFs admitted in addition to the stock cap. |
 | `SECTOR_MAP_PATH` | `""` | Optional JSON override for the bundled sector map; unclassified names use UNKNOWN. |
 | `BATCH_SIZE` | `50` | Symbols per market-data request batch. |
 | `REQUEST_INTERVAL_SECONDS` | `0.35` | Minimum interval per provider client; calls are sequential. |
 | `REQUEST_TIMEOUT_SECONDS` | `15` | Bounded provider request timeout. |
 | `AI_REQUEST_TIMEOUT_SECONDS` | `45` | Bounded candidate AI review request timeout. |
-
 | `DATA_FEED` | `"iex"` | iex or sip; no silent fallback. |
 | `IEX_EXECUTION_ACK` | `""` | IEX execution requires I_ACCEPT_IEX_LIMITATIONS. |
 | `SHORTLIST_SIZE` | `5` | Maximum distinct symbols receiving candidate AI review; minimum configurable 5. |
@@ -62,7 +62,14 @@ Malformed typed values and unsafe endpoints fail closed. Run `python -m trading_
 | `EARNINGS_BLACKOUT_SESSIONS` | `2` | No new entry within this many sessions of scheduled earnings. |
 | `EVENT_DISCOVERY_LIMIT` | `20` | Recent-earnings symbols with release-news retrieval per scan; audited coverage cap. |
 | `MACRO_CALENDAR_ENABLED` | `false` | Optional Finnhub economic-calendar entitlement; strict timestamp checks. |
-| `AI_ENABLED` | `false` | Allow programmatic billed AI review; false cannot authorize entries. |
+| `ENTRY_ENGINE` | `"PRICE_ACTION"` | PRICE_ACTION or the preserved LEGACY comparison scanner. |
+| `ENTRY_TIMEFRAME` | `"5Min"` | Default confirmation: 5Min, 15Min, 1Hour, 1Hour+15Min, or 1Day. |
+| `SETUP_TIMEFRAMES` | `{}` | JSON mapping from enabled setup names to confirmation overrides. |
+| `ENABLED_SETUPS` | `["support_bounce", "breakout", "breakout_retest", "pullback", "trend_continuation", "relative_strength_breakout", "gap_and_go"]` | JSON array of independently evaluated price-action setup names. |
+| `EXIT_POLICY` | `"STRUCTURE"` | STRUCTURE, VOLATILITY, or FIXED initial bracket construction. |
+| `CRITICAL_EVENTS_PATH` | `(unset)` | Optional path to operator-verified critical adverse event records. A configured unreadable or malformed registry blocks entries. |
+| `RESEARCH_MODE` | `"TECHNICAL_ONLY"` | TECHNICAL_ONLY, TECHNICAL_WITH_AI_RISK_FILTER, or MANDATORY_AI_APPROVAL. |
+| `AI_ENABLED` | `false` | Allow billed AI reviews when selected by RESEARCH_MODE. |
 | `AI_MAX_CALLS_DAILY` | `30` | UTC daily call cap, durable and pessimistic after timeout. |
 | `AI_DAILY_BUDGET_USD` | `1` | Estimated UTC daily spend cap; also set provider-side limits. |
 | `AI_INPUT_USD_PER_MILLION` | `2.5` | Uncached input rate for GPT-5.4; update when changing model or pricing. |
@@ -89,8 +96,8 @@ Local configuration can use every variable above. The workflow wires common sett
 
 GPT-5.4 is the preferred model. Its standard short-context rates were verified on 2026-11-22: $2.50 per million input tokens and $15 per million output tokens (https://developers.openai.com/api/docs/models/gpt-5.4). Cost reservations remain conservative: they estimate input tokens from bytes, include schema overhead and the output ceiling, and are not refunded. The $1 daily budget can therefore stop before 30 calls. Sharing allowances may reduce the provider bill but do not disable this local guard. The request does not set reasoning effort; GPT-5.4 currently defaults to none. Revalidate output limits, latency and rates before changing model or reasoning settings.
 
-Paper execution gates are cumulative: mode `paper-execute`, `PAPER_ORDERS_ENABLED=true`, `PAPER_ONLY_ACK=YES_PAPER_ONLY`, `EXECUTION_VALIDATED_ACK=PAPER_CHECKS_REVIEWED`, valid paper credentials, durable state, and all normal technical/AI/risk gates. IEX additionally requires `IEX_EXECUTION_ACK=I_ACCEPT_IEX_LIMITATIONS`. None are set by this delivery.
+Paper execution gates are cumulative: mode `paper-execute`, `PAPER_ORDERS_ENABLED=true`, `PAPER_ONLY_ACK=YES_PAPER_ONLY`, `EXECUTION_VALIDATED_ACK=PAPER_CHECKS_REVIEWED`, valid paper credentials, durable state, and all normal technical, selected research mode, and risk gates. IEX additionally requires `IEX_EXECUTION_ACK=I_ACCEPT_IEX_LIMITATIONS`. None are set by this delivery.
 
-Do not disable `REQUIRE_EVENT_CALENDAR` just to generate trades. Disabling it is an explicit research/operational choice with missing event-risk protection. Keep it true for guarded execution.
+Do not disable `REQUIRE_EVENT_CALENDAR` just to generate trades. Disabling it is a research choice with missing event-risk protection. The broker requires a valid upcoming calendar before submitting a paper entry.
 
 The legacy `ENABLE_TIME_EXITS`, `TIME_EXIT_CALENDAR_DAYS`, `ENABLE_TRAILING_STOPS` and `EARNINGS_DATES_JSON` switches no longer control the supported application. Time exits now default to 15 sessions. The preserved low-level legacy replay still accepts its explicit calendar-day argument for comparison.

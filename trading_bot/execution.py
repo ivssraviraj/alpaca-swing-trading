@@ -13,7 +13,6 @@ from alpaca.trading.requests import (
     TakeProfitRequest,
 )
 
-from .calendar import held_sessions
 from .config import PAPER_URL
 from .diagnostics import emit, error_details, traced
 from .models import Approval, Candidate, Event, News, Portfolio, fingerprint
@@ -306,7 +305,19 @@ class Broker:
             raise
 
     @traced("broker.execute")
-    def execute(self, candidate, approval, news, market, now, events, calendar_ok, correlations):
+    def execute(
+        self,
+        candidate,
+        approval,
+        news,
+        market,
+        now,
+        events,
+        calendar_ok,
+        correlations,
+        *,
+        clock=None,
+    ):
         emit(
             "execution_requested",
             "INFO",
@@ -318,21 +329,25 @@ class Broker:
         if self.cfg.data_feed == "iex" and self.cfg.iex_execution_ack != "I_ACCEPT_IEX_LIMITATIONS":
             raise ValueError("IEX execution limitations must be explicitly acknowledged")
         current = self.reconcile(now)
-        clock = read_call(self.client.get_clock)
+        broker_clock = read_call(self.client.get_clock)
+        quote = market.quote(candidate.symbol)
+        now = clock() if clock is not None else now
         emit(
             "broker_clock",
-            open=clock.is_open,
-            timestamp=clock.timestamp,
-            next_close=clock.next_close,
+            open=broker_clock.is_open,
+            timestamp=broker_clock.timestamp,
+            next_close=broker_clock.next_close,
             as_of=now,
         )
         if (
-            not clock.is_open
-            or abs((clock.timestamp - now).total_seconds()) > 90
-            or (clock.next_close - now).total_seconds() < self.cfg.entry_close_buffer_minutes * 60
+            not broker_clock.is_open
+            or abs((broker_clock.timestamp - now).total_seconds()) > 90
+            or (broker_clock.next_close - now).total_seconds()
+            < self.cfg.entry_close_buffer_minutes * 60
         ):
             raise ValueError("Broker clock closed/stale")
-        quote = market.quote(candidate.symbol)
+        if not calendar_ok:
+            raise ValueError("Upcoming earnings calendar unavailable")
         plan = plan_order(
             candidate,
             approval,
@@ -348,9 +363,9 @@ class Broker:
         payload = {
             "candidate": candidate.model_dump(mode="json"),
             "kind": "entry",
-            "ai_reason": approval.decision.reasoning_summary,
+            "ai_reason": approval.decision.reasoning_summary if approval else "",
             "quantity": plan.quantity,
-            "approval": approval.model_dump(mode="json"),
+            "approval": approval.model_dump(mode="json") if approval else None,
             "news": [n.model_dump(mode="json") for n in news],
             "events": [e.model_dump(mode="json") for e in events],
         }
@@ -417,19 +432,22 @@ class Broker:
         if intent is None or intent["state"] != "RESERVED" or request.symbol != intent["symbol"]:
             raise ValueError("A fresh durable intent is required for submission")
         if text(request.side) == "buy":
-            from .ai import validate_approval
+            from .ai import validate_research
+            from .risk import check_critical_events
 
             payload = intent["payload"]
             if self.cfg.kill_switch or payload.get("kind") != "entry":
                 raise ValueError("New entry is frozen")
             c = Candidate.model_validate(payload["candidate"])
-            validate_approval(
-                Approval.model_validate(payload["approval"]),
+            events = [Event.model_validate(e) for e in payload.get("events", [])]
+            check_critical_events(c.symbol, events, now, self.cfg)
+            validate_research(
+                Approval.model_validate(payload["approval"]) if payload.get("approval") else None,
                 c,
                 [News.model_validate(n) for n in payload["news"]],
                 now,
                 self.cfg,
-                events=[Event.model_validate(e) for e in payload.get("events", [])],
+                events=events,
             )
             if (
                 float(request.qty) > payload["quantity"]
@@ -535,20 +553,18 @@ class Broker:
                 default=now,
             )
             missing = any("protective exit " + pos.symbol in r for r in snapshot.reasons)
-            due = held_sessions(opened, now) >= c.max_hold_sessions
-            from .evidence import imminent_earnings
+            from .exits import managed_exit
             from .signals import prior_daily
 
-            event_exit = self.cfg.earnings_exit_enabled and imminent_earnings(
-                pos.symbol, events, now, 1
-            )
-            breakdown = False
-            if self.cfg.technical_exit_enabled and daily and pos.symbol in daily:
-                history = prior_daily(daily[pos.symbol], now)
-                breakdown = len(history) >= 21 and bool(
-                    (history.close.tail(2) < history.close.rolling(20).mean().tail(2)).all()
-                )
-            if missing or due or event_exit or breakdown:
+            history = prior_daily(daily[pos.symbol], now) if daily and pos.symbol in daily else None
+            exit_key = "managed_exit:" + c.signal_id
+            reason = self.store.get(exit_key)
+            if reason is None:
+                reason = managed_exit(c, opened, now, events, history, self.cfg)
+                if reason:
+                    # Continue an interrupted close after the original trigger expires.
+                    self.store.put(exit_key, reason)
+            if missing or reason:
                 if missing:
                     self.notify(
                         "safety",
@@ -559,14 +575,14 @@ class Broker:
                     "exit_policy",
                     {
                         "symbol": pos.symbol,
-                        "time": due,
-                        "earnings": event_exit,
-                        "technical_breakdown": breakdown,
+                        "time": reason == "time",
+                        "earnings": reason == "earnings",
+                        "technical_breakdown": reason == "technical_breakdown",
                         "protection_missing": missing,
                     },
                     now,
                 )
-                self.recover(pos.symbol, c, now, close=due or event_exit or breakdown)
+                self.recover(pos.symbol, c, now, close=bool(reason))
         return self.reconcile(now)
 
     @traced("broker.recover_position")
