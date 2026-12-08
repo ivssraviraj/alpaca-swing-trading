@@ -5,7 +5,13 @@ from unittest.mock import Mock
 import pytest
 
 from trading_bot import cli
-from trading_bot.scheduling import claim_slot, finish_slot, publish_receipt, scheduled_request
+from trading_bot.scheduling import (
+    claim_slot,
+    finish_slot,
+    publish_receipt,
+    scan_window,
+    scheduled_request,
+)
 from trading_bot.state import Store
 
 from .helpers import cfg
@@ -40,6 +46,37 @@ def external(due="2026-11-30T14:33:00Z", **extra):
 def test_exchange_calendar_handles_dst_and_early_close(due):
     slot, skip = scheduled_request("observe", external(due), instant(due) + timedelta(seconds=30))
     assert skip is None and slot.scheduled_for == instant(due)
+
+
+@pytest.mark.parametrize(
+    "due,feed",
+    [
+        ("2026-12-07T01:03:00Z", "boats"),
+        ("2026-12-07T02:03:00Z", "sip"),
+        ("2026-12-07T09:03:00Z", "sip"),
+        ("2026-12-07T14:33:00Z", None),
+        ("2026-12-07T21:03:00Z", "sip"),
+        ("2026-12-12T00:48:00Z", "sip"),
+        ("2027-03-15T00:03:00Z", "boats"),
+    ],
+)
+def test_extended_slots_follow_the_next_trade_date(due, feed):
+    now = instant(due)
+    slot, skip = scheduled_request("observe", external(due), now)
+    assert skip is None and slot.scheduled_for == now
+    assert scan_window(now)[2] == feed
+
+
+@pytest.mark.parametrize(
+    "due", ["2026-12-24T22:03:00Z", "2026-12-25T01:03:00Z", "2026-12-12T01:03:00Z"]
+)
+def test_extended_checks_skip_early_close_gaps_holidays_and_weekends(due):
+    now = instant(due)
+    assert scan_window(now) is None
+    assert scheduled_request("observe", {"GITHUB_EVENT_NAME": "schedule"}, now) == (
+        None,
+        "OUTSIDE_SCAN_SESSION",
+    )
 
 
 @pytest.mark.parametrize(

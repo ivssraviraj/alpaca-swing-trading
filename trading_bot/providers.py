@@ -136,6 +136,30 @@ class MarketData:
     def __init__(self, client, settings, store):
         self.client, self.cfg, self.store = client, settings, store
 
+    def check_extended(self, opened, closed, feed, now):
+        """Check for a recent completed SPY bar on the active session's feed."""
+        # Historical SIP and BOATS work with a delay on the free data plan.
+        cutoff = min(closed, now - timedelta(minutes=16))
+        bar_size = timedelta(minutes=5)
+        result = {"symbol": "SPY", "feed": feed, "scanned": 0}
+        if cutoff < opened + bar_size:
+            return {**result, "status": "EXTENDED_DATA_PENDING"}
+        start = max(opened, cutoff - timedelta(minutes=15))
+        request = StockBarsRequest(
+            symbol_or_symbols=["SPY"],
+            timeframe=TimeFrame(5, TimeFrameUnit.Minute),
+            start=start,
+            end=cutoff,
+            feed=DataFeed(feed),
+        )
+        bars = read_call(self.client.get_stock_bars, request).data.get("SPY", ())
+        timestamps = [bar.timestamp for bar in bars if start <= bar.timestamp <= cutoff - bar_size]
+        return {
+            **result,
+            "status": "EXTENDED_DATA_OK" if timestamps else "EXTENDED_DATA_MISSING",
+            "latest_bar": max(timestamps).isoformat() if timestamps else None,
+        }
+
     @traced("market_data.bars")
     def bars(self, symbols, start, end, daily=False, *, timeframe=None):
         # Derive intraday intervals from the same split-adjusted five-minute feed

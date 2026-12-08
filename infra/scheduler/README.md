@@ -141,8 +141,13 @@ gh workflow disable scheduler-minimal-probe.yml --repo ivssraviraj/alpaca-swing-
 
 ### 5. Verify the first market-session run and monitoring
 
-Observe slots are **09:33, 09:48, …, 15:48 America/New_York**, with 26 slots on full
-NYSE sessions, 14 on early closes, and none on weekends/holidays. DST conversion and
+From the Dec 7, 2026 trade date, slots run every 15 minutes at **:03, :18, :33, :48**
+from 8 p.m. ET on the evening preceding a NYSE trading day through its 8 p.m. close.
+On NYSE half-days the daytime block ends at 5 p.m. ET. Regular-hours slots run the
+swing scanner. Extended-hours slots check completed SPY five-minute bars using
+historical SIP and use BOATS from 8 to 9 p.m. ET during the NMS maintenance pause.
+The check allows a 16-minute feed delay and reports pending until the new session has
+a completed bar available. DST conversion and
 session closes come from the exported exchange calendar.
 
 For the first valid session slot, compare `/status`, the GitHub run's exact input,
@@ -178,7 +183,7 @@ workflow, engine, or GitHub status errors. `/status` requires the monitoring tok
 ## Free-plan budget and maintenance
 
 The per-minute clock requests 1,440 ticks/day. Observe mode dispatches 508 session
-slots in November 2026 and 560 in December; probe mode dispatches 96/day. GitHub
+slots in November 2026 and 1,816 in December with the Dec 7 expansion; probe mode dispatches 96/day. GitHub
 Actions usage/quotas are separate from Cloudflare pricing.
 
 Workers Free currently includes 100,000 requests/day and 10 ms CPU/invocation. D1

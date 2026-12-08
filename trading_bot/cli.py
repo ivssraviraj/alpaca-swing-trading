@@ -101,9 +101,16 @@ def _main(argv=None):
         cfg = Settings()
         configure(cfg, args.mode)
         configured = True
-        from .scheduling import claim_slot, finish_slot, publish_receipt, scheduled_request
+        from .scheduling import (
+            claim_slot,
+            finish_slot,
+            publish_receipt,
+            scan_window,
+            scheduled_request,
+        )
 
-        slot, schedule_skip = scheduled_request(args.mode, os.environ, datetime.now(timezone.utc))
+        admitted_at = datetime.now(timezone.utc)
+        slot, schedule_skip = scheduled_request(args.mode, os.environ, admitted_at)
         if schedule_skip:
             emit("scheduled_run_skipped", "INFO", reason=schedule_skip)
             print(json.dumps({"status": schedule_skip, "scanned": 0}))
@@ -140,7 +147,15 @@ def _main(argv=None):
         from .state import Store
         from .universe import Universe
 
-        if args.mode == "paper-execute":
+        scheduled_scan = slot or (
+            os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+            and args.mode in {"observe", "paper-dry-run", "paper-execute"}
+        )
+        window = (
+            scan_window(slot.scheduled_for if slot else admitted_at) if scheduled_scan else None
+        )
+        extended = window if window and window[2] is not None else None
+        if args.mode == "paper-execute" and not extended:
             cfg.execution_gate(args.mode)
         if args.mode == "paper-order-smoke":
             # Full entry and configured research gates also apply to smoke orders.
@@ -225,29 +240,36 @@ def _main(argv=None):
                     result = run_replay(intra, daily, cfg, archive)
                     print(json.dumps(result, default=str))
                     return 0
-                reporter = Reporter(cfg, store)
-                broker = Broker(trading, cfg, store, args.mode, reporter.notify)
-                pipeline = Pipeline(
-                    cfg,
-                    store,
-                    broker,
-                    data,
-                    Universe(trading, data, cfg, store),
-                    EvidenceService(news, cfg, store),
-                    AIService(cfg, store),
-                    reporter,
-                )
                 if slot and datetime.now(timezone.utc) >= slot.deadline:
                     result = {"status": "STALE_SLOT", "scanned": 0}
                     receipt = finish_slot(store, receipt, result, datetime.now(timezone.utc))
                     publish_receipt(receipt, cfg.reports_dir, os.environ)
                     print(json.dumps(result))
                     return 0
-                result = pipeline.run(args.mode)
+                if extended:
+                    result = data.check_extended(*extended, datetime.now(timezone.utc))
+                    store.audit("extended_market_data", result)
+                    emit("extended_market_data", **result)
+                else:
+                    reporter = Reporter(cfg, store)
+                    broker = Broker(trading, cfg, store, args.mode, reporter.notify)
+                    pipeline = Pipeline(
+                        cfg,
+                        store,
+                        broker,
+                        data,
+                        Universe(trading, data, cfg, store),
+                        EvidenceService(news, cfg, store),
+                        AIService(cfg, store),
+                        reporter,
+                    )
+                    result = pipeline.run(args.mode)
                 if receipt:
                     receipt = finish_slot(store, receipt, result, datetime.now(timezone.utc))
                     publish_receipt(receipt, cfg.reports_dir, os.environ)
                 print(json.dumps(result, default=str))
+                if result.get("status") == "EXTENDED_DATA_MISSING":
+                    return 2
         finally:
             try:
                 store.export(cfg.reports_dir)

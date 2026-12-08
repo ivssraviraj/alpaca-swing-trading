@@ -23,16 +23,26 @@ export function settings(env) {
 
 export function expectedSlots(target, from, through) {
   const result = [];
-  for (let day = Math.floor(from / DAY) * DAY; day <= through; day += DAY) {
+  const firstDay = Math.floor(from / DAY) * DAY;
+  const lastDay = Math.floor(through / DAY) * DAY;
+  const padding = target === 'probe' ? 0 : DAY;
+  for (let day = firstDay - padding; day <= lastDay; day += DAY) {
     const date = iso(day).slice(0, 10);
-    if (target !== 'probe' && (date < calendar.valid_from || date > calendar.valid_through)) {
+    if (target !== 'probe' && day >= firstDay &&
+        (date < calendar.valid_from || date > calendar.valid_through)) {
       throw Error('Exchange calendar expired or unavailable');
     }
     const bounds = target === 'probe' ? [day - 2 * MINUTE, day + DAY] : calendar.sessions[date];
     if (!bounds) continue;
-    for (let due = bounds[0] + 3 * MINUTE; due < bounds[1]; due += 15 * MINUTE) {
+    const [open, close] = bounds;
+    // Derive wall-clock boundaries from the trade date's 9:30 a.m. NY open.
+    const hour = 60 * MINUTE;
+    const extended = target !== 'probe' && date >= '2026-12-07';
+    const start = extended ? open - 13.5 * hour : open;
+    const end = extended ? open + (close - open < 6.5 * hour ? 7.5 : 10.5) * hour : close;
+    for (let due = start + 3 * MINUTE; due < end; due += 15 * MINUTE) {
       if (due >= from && due <= through) result.push({
-        slot_key: key(target, due), target, due, deadline: Math.min(due + WINDOW, bounds[1]),
+        slot_key: key(target, due), target, due, deadline: Math.min(due + WINDOW, end),
       });
     }
   }
@@ -48,7 +58,11 @@ export function eligible(slot, nominal, now) {
 export function classification(row, now) {
   const receipt = row.receipt && JSON.parse(row.receipt);
   if (receipt?.status === 'COMPLETED') {
+    if (receipt.engine_status === 'EXTENDED_DATA_OK') return 'EXTENDED_DATA_OK';
+    if (receipt.engine_status === 'EXTENDED_DATA_PENDING') return 'EXTENDED_DATA_PENDING';
+    if (receipt.engine_status === 'EXTENDED_DATA_MISSING') return 'EXTENDED_DATA_MISSING';
     if (receipt.engine_status === 'STALE_SLOT') return 'EXPIRED_BEFORE_ENGINE';
+    if (receipt.scanned > 0 && receipt.pattern_evaluated === 0) return 'NO_SETUPS_EVALUATED';
     return receipt.scanned === 0 ? 'BOT_GATE_OR_EMPTY_SCAN' : 'ENGINE_COMPLETED';
   }
   if (receipt) return row.conclusion && row.conclusion !== 'success' ? 'ENGINE_FAILED' : 'ENGINE_STARTED';
@@ -161,7 +175,7 @@ export async function handleRequest(request, env, now = Date.now()) {
     const recent = await env.DB.prepare('SELECT * FROM slots WHERE due>=?1 AND deadline<=?2')
       .bind(now - 30 * MINUTE, now).all();
     const faults = new Set(['MISSING_RUN_RECORD', 'QUEUE_DEADLINE_MISSED', 'EXPIRED_BEFORE_ENGINE',
-      'ENGINE_FAILED', 'WORKFLOW_FAILED', 'NO_ENGINE_RECEIPT']);
+      'ENGINE_FAILED', 'WORKFLOW_FAILED', 'NO_ENGINE_RECEIPT', 'EXTENDED_DATA_MISSING']);
     const faultCount = recent.results.filter((slot) => slot.last_error || faults.has(classification(slot, now))).length;
     const healthy = env.ENABLED === 'true' && row && now - row.last_tick < 3 * MINUTE && !faultCount;
     return json({ healthy: Boolean(healthy), last_tick: row ? iso(row.last_tick) : null,

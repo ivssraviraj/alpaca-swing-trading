@@ -20,7 +20,11 @@ on:
     # Native fallback during Cloudflare setup. After probe verification, set the
     # paper environment's SCHEDULER_AUTHORITY=external; native scans then skip.
     # The Saturday report stays on GitHub cron in either configuration.
-    - cron: '3,18,33,48 13-22 * * 1-5'
+    # Sunday 8 p.m. New York falls on Monday UTC in both offsets.
+    # The Saturday hour covers Friday evening EST.
+    # The engine applies New York session, holiday and early-close boundaries.
+    - cron: '3,18,33,48 * * * 1-5'
+    - cron: '3,18,33,48 0 * * 6'
     - cron: '17 14 * * 6'
 permissions:
   contents: read

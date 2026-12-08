@@ -46,6 +46,31 @@ def test_sdk_market_data_paginates_both_symbols(monkeypatch):
     assert calls[1]["page_token"] == "next"
 
 
+def test_extended_check_requires_a_recent_completed_bar():
+    client = Mock()
+    data = MarketData(client, None, None)
+    opened = NOW.replace(minute=0, second=0, microsecond=0)
+    closed = opened + timedelta(hours=1)
+    assert (
+        data.check_extended(opened, closed, "boats", opened + timedelta(minutes=18))["status"]
+        == "EXTENDED_DATA_PENDING"
+    )
+    client.get_stock_bars.assert_not_called()
+
+    now = opened + timedelta(minutes=33)
+    client.get_stock_bars.return_value = NS(
+        data={"SPY": [NS(timestamp=opened + timedelta(minutes=15))]}
+    )
+    assert data.check_extended(opened, closed, "boats", now)["status"] == "EXTENDED_DATA_MISSING"
+    client.get_stock_bars.return_value.data["SPY"].append(
+        NS(timestamp=opened + timedelta(minutes=10))
+    )
+    result = data.check_extended(opened, closed, "boats", now)
+    assert result["status"] == "EXTENDED_DATA_OK"
+    assert result["latest_bar"] == (opened + timedelta(minutes=10)).isoformat()
+    assert client.get_stock_bars.call_args.args[0].feed.value == "boats"
+
+
 def test_sdk_news_response_contract(tmp_path):
     settings = cfg(tmp_path)
     raw = {

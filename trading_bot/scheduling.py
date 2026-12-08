@@ -4,13 +4,47 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
-from .calendar import session_bounds
+from .calendar import NY, session_bounds
 from .diagnostics import emit
 
 SCAN_MODES = {"observe", "paper-dry-run", "paper-execute"}
 START_WINDOW_SECONDS = 180
+EXTENDED_START = "2026-12-07"
+
+
+def scan_window(now):
+    """Return the applicable (start, end, monitoring feed) for this instant."""
+    local = now.astimezone(ZoneInfo(NY))
+    day = local.date()
+    hour = local.hour
+    session_day = day + timedelta(days=int(hour >= 20))
+    extended = session_day.isoformat() >= EXTENDED_START
+    bounds = session_bounds(
+        datetime.combine(session_day if extended else day, time(12), local.tzinfo)
+    )
+    if not bounds:
+        return None
+    opened, closed = (bound.to_pydatetime() for bound in bounds)
+    if opened <= now < closed:
+        return opened, closed, None
+    if not extended:
+        return None
+
+    def at(day, hour):
+        return datetime.combine(day, time(hour), local.tzinfo).astimezone(timezone.utc)
+
+    previous = session_day - timedelta(days=1)
+    if hour == 20:
+        return at(previous, 20), at(previous, 21), "boats"
+    if hour >= 21 or hour < 4:
+        return at(previous, 21), at(session_day, 4), "sip"
+    if now < opened:
+        return at(day, 4), opened, "sip"
+    end = at(day, 17 if closed.astimezone(local.tzinfo).hour < 16 else 20)
+    return (closed, end, "sip") if now < end else None
 
 
 @dataclass(frozen=True)
@@ -38,6 +72,8 @@ def scheduled_request(mode, environ, now):
     if not raw:
         if authority == "external":
             raise ValueError("External scheduling requires scheduled_for")
+        if environ.get("GITHUB_EVENT_NAME") == "schedule" and not scan_window(now):
+            return None, "OUTSIDE_SCAN_SESSION"
         return None, None
     if authority != "external":
         raise ValueError("External scheduler has not been activated")
@@ -48,13 +84,13 @@ def scheduled_request(mode, environ, now):
     if due.tzinfo is None:
         raise ValueError("scheduled_for must include a timezone")
     due = due.astimezone(timezone.utc)
-    bounds = session_bounds(due)
+    bounds = scan_window(due)
     if not bounds:
         raise ValueError("Scheduled slot is not an exchange session")
-    opened, closed = (bound.to_pydatetime() for bound in bounds)
+    opened, closed, _ = bounds
     offset = (due - opened - timedelta(minutes=3)).total_seconds()
     if offset < 0 or offset % 900 or due >= closed:
-        raise ValueError("Scheduled slot is not on the regular-session cadence")
+        raise ValueError("Scheduled slot is not on the session cadence")
     deadline = min(due + timedelta(seconds=START_WINDOW_SECONDS), closed)
     if not due <= now < deadline:
         raise ValueError("Scheduled slot is stale or future dated")
