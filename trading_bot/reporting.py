@@ -6,8 +6,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .diagnostics import emit, error_details, traced
 from .calendar import NY
+from .diagnostics import emit, error_details, traced
 from .models import Candidate
 from .providers import BoundedSession
 
@@ -29,8 +29,13 @@ SHEET_HEADER = [
 ]
 CANDIDATE_TAB = "Alpaca Daily Candidates"
 CANDIDATE_HEADER = [
-    "session_symbol_key", "session_date_et", "symbol", "setups",
-    "unique_signals", "risk_approved_signals", "rejection_reasons",
+    "session_symbol_key",
+    "session_date_et",
+    "symbol",
+    "setups",
+    "unique_signals",
+    "risk_approved_signals",
+    "rejection_reasons",
 ]
 
 
@@ -183,12 +188,20 @@ class Reporter:
         for symbol in sorted(candidates.keys() | pattern_setups.keys()):
             signals = candidates[symbol]
             setups = set(signals.values()) | pattern_setups[symbol]
-            reasons = plan_rejections[symbol] | {reason for key in signals for reason in rejections[key]}
-            rows.append([
-                f"{day}:{symbol}", day.isoformat(), symbol, ", ".join(sorted(setups)),
-                len(signals), len(signals.keys() & approvals),
-                " | ".join(sorted(reasons)),
-            ])
+            reasons = plan_rejections[symbol] | {
+                reason for key in signals for reason in rejections[key]
+            }
+            rows.append(
+                [
+                    f"{day}:{symbol}",
+                    day.isoformat(),
+                    symbol,
+                    ", ".join(sorted(setups)),
+                    len(signals),
+                    len(signals.keys() & approvals),
+                    " | ".join(sorted(reasons)),
+                ]
+            )
         if rows:
             self._sync_candidates(book if book is not None else self._sheet_book(), rows)
         result = {"status": "SUCCESS", "session_date": day.isoformat(), "symbols": len(rows)}
@@ -220,7 +233,7 @@ class Reporter:
                 additions.append(row)
                 continue
             index, cells = existing[row[0]]
-            if list(map(str, row)) != (cells + [""] * len(row))[:len(row)]:
+            if list(map(str, row)) != (cells + [""] * len(row))[: len(row)]:
                 updates.append({"range": f"A{index}:G{index}", "values": [row]})
         if updates:
             tab.batch_update(updates, value_input_option="RAW")

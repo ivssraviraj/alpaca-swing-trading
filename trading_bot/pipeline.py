@@ -212,12 +212,15 @@ class Pipeline:
                     {
                         "symbol": symbol,
                         "setups": sorted(unplanned),
-                        "reasons": sorted({
-                            detail.get("plan_failures", {}).get(name)
-                            or detail.get("first_failure")
-                            or ""
-                            for name in unplanned
-                        } - {""}),
+                        "reasons": sorted(
+                            {
+                                detail.get("plan_failures", {}).get(name)
+                                or detail.get("first_failure")
+                                or ""
+                                for name in unplanned
+                            }
+                            - {""}
+                        ),
                     },
                     now,
                 )

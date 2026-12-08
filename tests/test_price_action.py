@@ -56,7 +56,15 @@ def test_candle_rejection_reports_code_and_timestamps(tmp_path, case, code):
     options = settings(tmp_path, entry_timeframe="5Min")
 
     assert not scan(
-        "AAPL", "Fixture", bars, daily, daily, [], regime({}, now), options, now,
+        "AAPL",
+        "Fixture",
+        bars,
+        daily,
+        daily,
+        [],
+        regime({}, now),
+        options,
+        now,
         diagnostics=detail,
     )
     assert detail["first_failure"] == code
