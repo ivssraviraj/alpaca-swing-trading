@@ -182,6 +182,13 @@ test('health exposes clock failure and status requires separate credential', asy
   assert.equal((await handleRequest(new Request('https://fixture/status'), env)).status, 404);
 });
 
+test('a successful run with zero evaluated setups is visible in scheduler status', () => {
+  const receipt = JSON.stringify({
+    status: 'COMPLETED', scanned: 100, pattern_evaluated: 0,
+  });
+  assert.equal(classification({ receipt }, now), 'NO_SETUPS_EVALUATED');
+});
+
 test('paper execution dispatches explicitly and records its own receipt', async () => {
   env.TARGET = 'paper-execute';
   await tick({ scheduledTime: now - 10_000 }, env);

@@ -32,6 +32,48 @@ def settings(tmp_path, **overrides):
     )
 
 
+@pytest.mark.parametrize(
+    "case,code",
+    [
+        ("open", "CANDLE_SESSION_WARMUP"),
+        ("incomplete_pair", "CANDLE_INSUFFICIENT_COMPLETED"),
+        ("latest_missing", "CANDLE_EXPECTED_CLOSE_MISSING"),
+        ("previous_missing", "CANDLE_CONFIRMATION_GAP"),
+    ],
+)
+def test_candle_rejection_reports_code_and_timestamps(tmp_path, case, code):
+    bars, daily = aligned_frames()
+    now = NOW
+    if case == "open":
+        now = NOW.replace(hour=14, minute=33)
+    elif case == "incomplete_pair":
+        bars = bars.tail(1)
+    elif case == "latest_missing":
+        bars = bars.iloc[:-1]
+    else:
+        bars = bars.drop(bars.index[-2])
+    detail = {}
+    options = settings(tmp_path, entry_timeframe="5Min")
+
+    assert not scan(
+        "AAPL", "Fixture", bars, daily, daily, [], regime({}, now), options, now,
+        diagnostics=detail,
+    )
+    assert detail["first_failure"] == code
+    check = detail["candle_checks"]["5Min"]
+    assert check["code"] == code
+    if case == "open":
+        assert check["expected_close"] is None
+    elif case == "latest_missing":
+        assert pd.Timestamp(check["expected_close"]) - pd.Timestamp(
+            check["latest_close"]
+        ) == timedelta(minutes=5)
+    elif case == "previous_missing":
+        assert pd.Timestamp(check["latest_close"]) - pd.Timestamp(
+            check["previous_close"]
+        ) == timedelta(minutes=10)
+
+
 def test_multiple_setups_qualify_independently(tmp_path):
     bars, daily = aligned_frames()
     now = NOW

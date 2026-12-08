@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pandas as pd
 
@@ -161,6 +161,7 @@ class Pipeline:
             if not portfolio.safe:
                 return {"status": "ENTRY_FREEZE", "scanned": 0, "reasons": portfolio.reasons}
         candidates, scanned = [], 0
+        setup_matches = False
         diagnostics, failures, pattern_counts = [], Counter(), Counter()
         plan_failures = Counter()
         identities = {r["symbol"]: r for r in universe}
@@ -180,13 +181,6 @@ class Pipeline:
                 self.store.trace("scan_diagnostic", detail, now)
                 continue
             scanned += 1
-            scan_time = now
-            if mode == "observe" and not intraday[symbol].empty:
-                last_completed = intraday[symbol].index[-1].to_pydatetime() + timedelta(
-                    minutes=5, seconds=30
-                )
-                if now - last_completed > timedelta(minutes=self.cfg.signal_ttl_minutes):
-                    scan_time = last_completed
             detail = {"phase": "initial"}
             found = scan(
                 symbol,
@@ -195,11 +189,9 @@ class Pipeline:
                 daily[symbol],
                 daily.get("SPY", pd.DataFrame()),
                 events,
-                market_regime
-                if scan_time == now
-                else regime(daily, scan_time, weekly=weekly_context),
+                market_regime,
                 self.cfg,
-                scan_time,
+                now,
                 row["sector"],
                 diagnostics=detail,
             )
@@ -212,6 +204,24 @@ class Pipeline:
             for c in found:
                 self.store.audit("signal", c.model_dump(mode="json"), now)
             candidates.extend(found)
+            matched = {name for name, passed in detail.get("patterns", {}).items() if passed}
+            unplanned = matched - {c.setup for c in found}
+            if unplanned:
+                self.store.audit(
+                    "candidate_setup_matched",
+                    {
+                        "symbol": symbol,
+                        "setups": sorted(unplanned),
+                        "reasons": sorted({
+                            detail.get("plan_failures", {}).get(name)
+                            or detail.get("first_failure")
+                            or ""
+                            for name in unplanned
+                        } - {""}),
+                    },
+                    now,
+                )
+                setup_matches = True
         if self.cfg.entry_engine == "LEGACY":
             recent_earnings = {
                 e.symbol
@@ -429,6 +439,8 @@ class Pipeline:
                     },
                     self.clock(),
                 )
+        if candidates or setup_matches:
+            self.reporter.sync_scan_candidates(now)
         self.broker.manage(self.clock())
         self.reporter.fills()
         self.reporter.sheet()
@@ -450,7 +462,7 @@ class Pipeline:
             "rejection_counts": dict(failures),
             "plan_failure_counts": dict(plan_failures),
             "setup_pass_counts": dict(pattern_counts),
-            "pattern_evaluated": sum("patterns" in d for d in diagnostics),
+            "pattern_evaluated": sum(bool(d.get("patterns")) for d in diagnostics),
             "pattern_matched_symbols": sum(
                 any(d.get("patterns", {}).values()) for d in diagnostics
             ),

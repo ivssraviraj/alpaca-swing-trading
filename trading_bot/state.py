@@ -172,12 +172,17 @@ class Store:
         if self.debug_traces_enabled:
             self.audit(kind, safe_value({**payload, "run_id": run_id()}), at)
 
-    def events(self, kind=None):
+    def events(self, kind=None, *, start=None, end=None):
+        filters, params = [], []
+        for clause, value in (("kind=?", kind), ("at>=?", start), ("at<?", end)):
+            if value is not None:
+                filters.append(clause)
+                params.append(value)
         rows = self.execute(
             "SELECT id,at,kind,payload FROM audit"
-            + (" WHERE kind=?" if kind else "")
+            + (" WHERE " + " AND ".join(filters) if filters else "")
             + " ORDER BY at,id",
-            (kind,) if kind else (),
+            tuple(params),
         ).fetchall()
         return [dict(id=r[0], at=r[1], kind=r[2], payload=json.loads(r[3])) for r in rows]
 

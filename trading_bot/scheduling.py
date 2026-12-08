@@ -139,6 +139,7 @@ def finish_slot(store, receipt, result, now):
         "finished_at": now.isoformat(),
         "engine_status": result.get("status"),
         "scanned": result.get("scanned"),
+        "pattern_evaluated": result.get("pattern_evaluated"),
     }
     store.put(receipt["slot_key"], updated)
     store.audit("scheduled_slot_finished", updated, now)

@@ -219,12 +219,21 @@ transactional exactly-once delivery: a crash after delivery but before checkpoin
 repeat an alert. The stable event key identifies it. Conversely, no configured webhook
 means no external notification; logs/artifacts do not magically trigger ChatGPT tasks.
 
-Google Sheets is disabled by default. Only `Alpaca Paper Fills` is inspected/created;
+Google Sheets fill sync is disabled by default. Its `Alpaca Paper Fills` tab is inspected/created;
 its exact header must match before append. Writes use RAW cell values and unique fill
 keys. Existing `Investing`, `Swing Trading`, `Swing Scan Audit`, and `Alpaca Paper Orders`
 are not rewritten. The historical NVT loss and $24,877 simulated balance are not
 imported into this broker ledger. Schema mismatch or credential failure is reported
 as FAILED, never successful persistence. The actual sheet was not accessed in this work.
+
+When a scan finds a matching setup, it updates the `Alpaca Daily Candidates`
+tab in the spreadsheet configured by `GOOGLE_SHEET_ID` and
+`GOOGLE_SA_JSON_BASE64`. The tab keeps one row per New York session date and
+symbol, including setups, unique signals, risk approvals, and rejection reasons.
+A match can appear with zero signals if trade-plan checks blocked it. Subsequent
+matching scans use the durable audit to update the session's rows by date and
+symbol. Candidate sync uses the destination credentials independently of the
+fill sync switch.
 
 ## Operational limitations requiring validation
 

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import Mock
 
 import pytest
 
@@ -6,6 +7,24 @@ from trading_bot.execution import Broker
 from trading_bot.models import Quote
 
 from .helpers import NOW, environment
+
+
+@pytest.mark.parametrize("mode", ["observe", "paper-dry-run"])
+def test_scan_uses_current_session_when_only_prior_session_bars_exist(tmp_path, monkeypatch, mode):
+    e = environment(tmp_path, mode=mode)
+    opening_slot = NOW.replace(hour=14, minute=33)
+    e.pipeline.clock = lambda: opening_slot
+    e.market.bars.index -= timedelta(days=1)
+    scanner = Mock(return_value=[])
+    monkeypatch.setattr("trading_bot.pipeline.scan", scanner)
+
+    with e.store.writer():
+        result = e.pipeline.run(mode)
+
+    scanner.assert_called_once()
+    assert scanner.call_args.args[8] == opening_slot
+    assert result["scanned"] == 1
+    assert result["pattern_evaluated"] == 0
 
 
 @pytest.mark.parametrize("outcome,sign", [("win", 1), ("loss", -1)])

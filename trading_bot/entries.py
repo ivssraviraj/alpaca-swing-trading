@@ -52,41 +52,59 @@ def setup_levels(history, structure, previous, signal, earlier, relative, gap_br
     return valid
 
 
-def _observations(timeframe, frame, daily, now, opened, settings):
+def _observations(timeframe, frame, daily, now, opened, settings, diagnostic):
+    def reject(code):
+        diagnostic["code"] = code
+        return None
+
     if timeframe == "1Day":
         if (
             not opened + timedelta(minutes=15)
             <= now
             < opened + timedelta(minutes=15 + settings.signal_ttl_minutes)
         ):
-            return None
+            return reject("DAILY_SIGNAL_OUTSIDE_WINDOW")
         signal = daily.iloc[-1]
         signal_session = session_bounds(daily.index[-1])
         if not signal_session:
-            return None
+            return reject("DAILY_SIGNAL_SESSION_MISSING")
         return daily.iloc[:-1], daily.iloc[-2], signal, daily.iloc[-6:-2], signal_session[1], None
 
     minutes = MINUTES[timeframe]
     candles = session_candles(frame.loc[frame.index >= opened], now, minutes)
-    if len(candles) < 2:
-        return None
-    previous, signal = candles.iloc[-2], candles.iloc[-1]
     expected = opened + (
         (pd.Timestamp(now) - opened - pd.Timedelta(seconds=30)) // pd.Timedelta(minutes=minutes)
     ) * pd.Timedelta(minutes=minutes)
-    if signal.completed_at != expected or previous.completed_at != candles.index[-1]:
-        return None
+    diagnostic.update(
+        completed_candles=len(candles),
+        expected_close=expected.isoformat() if expected > opened else None,
+        latest_close=candles.completed_at.iloc[-1].isoformat() if len(candles) else None,
+        previous_close=candles.completed_at.iloc[-2].isoformat() if len(candles) >= 2 else None,
+    )
+    if len(candles) < 2:
+        if expected < opened + timedelta(minutes=2 * minutes):
+            return reject("CANDLE_SESSION_WARMUP")
+        return reject("CANDLE_INSUFFICIENT_COMPLETED")
+    previous, signal = candles.iloc[-2], candles.iloc[-1]
+    if signal.completed_at != expected:
+        return reject("CANDLE_EXPECTED_CLOSE_MISSING")
+    if previous.completed_at != candles.index[-1]:
+        return reject("CANDLE_CONFIRMATION_GAP")
     if now >= signal.completed_at + timedelta(minutes=settings.signal_ttl_minutes):
-        return None
+        return reject("CANDLE_SIGNAL_EXPIRED")
     if timeframe == "1Hour+15Min":
         hourly = session_candles(frame.loc[frame.index >= opened], now, 60)
         expected_hour = opened + (
             (signal.completed_at - opened) // pd.Timedelta(hours=1)
         ) * pd.Timedelta(hours=1)
+        diagnostic.update(
+            expected_hourly_close=expected_hour.isoformat(),
+            latest_hourly_close=hourly.completed_at.iloc[-1].isoformat() if len(hourly) else None,
+        )
         if hourly.empty or hourly.completed_at.iloc[-1] != expected_hour:
-            return None
+            return reject("CANDLE_HOURLY_CONFIRMATION_MISSING")
         if hourly.close.iloc[-1] < hourly.open.iloc[-1]:
-            return None
+            return reject("CANDLE_HOURLY_CONFIRMATION_BEARISH")
     opening_range = frame.loc[
         (frame.index >= opened) & (frame.index < opened + timedelta(minutes=15))
     ]
@@ -129,8 +147,8 @@ def price_action_scan(
         return reject("missing_required_daily_bars")
     frame = regular_completed(intraday, now)
     observed = coverage(frame)
-    if frame.empty or observed["fraction"] < settings.min_intraday_coverage:
-        frame = frame.iloc[:0]
+    candle_checks = {}
+    detail.update(intraday_coverage=observed, candle_checks=candle_checks)
     choices, patterns, failures = [], {}, {}
     timeframes = {}
     for setup in settings.enabled_setups:
@@ -138,9 +156,18 @@ def price_action_scan(
             settings.setup_timeframes.get(setup, settings.entry_timeframe), []
         ).append(setup)
     for timeframe, setups in timeframes.items():
-        inputs = _observations(timeframe, frame, daily, now, opened, settings)
+        check = {}
+        candle_checks[timeframe] = check
+        if (
+            timeframe != "1Day"
+            and not frame.empty
+            and observed["fraction"] < settings.min_intraday_coverage
+        ):
+            check["code"] = failures[timeframe] = "CANDLE_COVERAGE_BELOW_MINIMUM"
+            continue
+        inputs = _observations(timeframe, frame, daily, now, opened, settings, check)
         if inputs is None:
-            failures[timeframe] = "missing_stale_or_unconfirmed_candles"
+            failures[timeframe] = check["code"]
             continue
         history, previous, signal, earlier, completed, gap = inputs
         cutoff = daily.index[-1] if timeframe == "1Day" else now

@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import base64
 import json
-from collections import Counter
-from datetime import datetime, timedelta
+from collections import Counter, defaultdict
+from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .diagnostics import emit, error_details, traced
+from .calendar import NY
+from .models import Candidate
 from .providers import BoundedSession
 
 SHEET_TITLE = "Alpaca Paper Fills"
@@ -25,6 +27,11 @@ SHEET_HEADER = [
     "stop",
     "target",
 ]
+CANDIDATE_TAB = "Alpaca Daily Candidates"
+CANDIDATE_HEADER = [
+    "session_symbol_key", "session_date_et", "symbol", "setups",
+    "unique_signals", "risk_approved_signals", "rejection_reasons",
+]
 
 
 class Reporter:
@@ -33,6 +40,15 @@ class Reporter:
         self.http = http or BoundedSession(
             settings.request_timeout_seconds, settings.request_interval_seconds
         )
+
+    def _sheet_book(self):
+        import gspread
+
+        encoded = self.cfg.google_sa_json_base64.get_secret_value()
+        if not self.cfg.google_sheet_id or not encoded:
+            raise ValueError("Missing Sheets configuration")
+        credentials = json.loads(base64.b64decode(encoded, validate=True))
+        return gspread.service_account_from_dict(credentials).open_by_key(self.cfg.google_sheet_id)
 
     @traced("reporting.notify")
     def notify(self, kind, message, key):
@@ -84,19 +100,7 @@ class Reporter:
             import gspread
 
             if book is None:
-                if (
-                    not self.cfg.google_sheet_id
-                    or not self.cfg.google_sa_json_base64.get_secret_value()
-                ):
-                    raise ValueError("Missing Sheets configuration")
-                credentials = json.loads(
-                    base64.b64decode(
-                        self.cfg.google_sa_json_base64.get_secret_value(), validate=True
-                    )
-                )
-                book = gspread.service_account_from_dict(credentials).open_by_key(
-                    self.cfg.google_sheet_id
-                )
+                book = self._sheet_book()
             # Only the dedicated broker-fill tab is inspected or modified.
             try:
                 tab = book.worksheet(SHEET_TITLE)
@@ -135,6 +139,93 @@ class Reporter:
         except Exception as exc:
             self.store.audit("sheets_failure", error_details(exc))
             return "FAILED"
+
+    @traced("reporting.scan_candidates")
+    def sync_scan_candidates(self, now, book=None):
+        self.store.require_lock()
+        if book is None and (
+            not self.cfg.google_sheet_id or not self.cfg.google_sa_json_base64.get_secret_value()
+        ):
+            emit("candidate_sheet_skipped", reason="destination_not_configured")
+            return {"status": "UNCONFIGURED"}
+        try:
+            return self._report_scan_candidates(now, book)
+        except Exception as exc:
+            self.store.audit("candidate_sheet_failure", error_details(exc), now)
+            return {"status": "FAILED"}
+
+    def _report_scan_candidates(self, now, book):
+        local = ZoneInfo(NY)
+        day = now.astimezone(local).date()
+        start = datetime.combine(day, time.min, local)
+        window = {
+            "start": start.astimezone(timezone.utc).isoformat(),
+            "end": (start + timedelta(days=1)).astimezone(timezone.utc).isoformat(),
+        }
+        candidates = defaultdict(dict)
+        for event in self.store.events("signal", **window):
+            candidate = Candidate.model_validate(event["payload"])
+            candidates[candidate.symbol][candidate.signal_id] = candidate.setup
+
+        pattern_setups, plan_rejections = defaultdict(set), defaultdict(set)
+        for event in self.store.events("candidate_setup_matched", **window):
+            payload = event["payload"]
+            pattern_setups[payload["symbol"]].update(payload["setups"])
+            plan_rejections[payload["symbol"]].update(payload["reasons"])
+        approvals = {
+            e["payload"]["signal_id"] for e in self.store.events("risk_approved", **window)
+        }
+        rejections = defaultdict(set)
+        for event in self.store.events("candidate_rejected", **window):
+            payload = event["payload"]
+            rejections[payload["signal_id"]].add(payload["reason"])
+        rows = []
+        for symbol in sorted(candidates.keys() | pattern_setups.keys()):
+            signals = candidates[symbol]
+            setups = set(signals.values()) | pattern_setups[symbol]
+            reasons = plan_rejections[symbol] | {reason for key in signals for reason in rejections[key]}
+            rows.append([
+                f"{day}:{symbol}", day.isoformat(), symbol, ", ".join(sorted(setups)),
+                len(signals), len(signals.keys() & approvals),
+                " | ".join(sorted(reasons)),
+            ])
+        if rows:
+            self._sync_candidates(book if book is not None else self._sheet_book(), rows)
+        result = {"status": "SUCCESS", "session_date": day.isoformat(), "symbols": len(rows)}
+        self.store.audit("daily_candidates_sync", result, now)
+        return result
+
+    def _sync_candidates(self, book, rows):
+        import gspread
+
+        try:
+            tab = book.worksheet(CANDIDATE_TAB)
+        except gspread.WorksheetNotFound:
+            tab = book.add_worksheet(title=CANDIDATE_TAB, rows=1000, cols=len(CANDIDATE_HEADER))
+        values = tab.get_all_values()
+        if not values:
+            tab.append_row(CANDIDATE_HEADER, value_input_option="RAW")
+        elif values[0] != CANDIDATE_HEADER:
+            raise ValueError("Daily candidates sheet schema mismatch")
+
+        existing = {}
+        for index, cells in enumerate(values[1:], start=2):
+            if cells and cells[0]:
+                if cells[0] in existing:
+                    raise ValueError("Duplicate daily candidate keys in sheet")
+                existing[cells[0]] = (index, cells)
+        updates, additions = [], []
+        for row in rows:
+            if row[0] not in existing:
+                additions.append(row)
+                continue
+            index, cells = existing[row[0]]
+            if list(map(str, row)) != (cells + [""] * len(row))[:len(row)]:
+                updates.append({"range": f"A{index}:G{index}", "values": [row]})
+        if updates:
+            tab.batch_update(updates, value_input_option="RAW")
+        if additions:
+            tab.append_rows(additions, value_input_option="RAW")
 
     @traced("reporting.weekly")
     def weekly(self, now):

@@ -5,9 +5,9 @@ from unittest.mock import Mock
 import requests
 
 from trading_bot.execution import Broker
-from trading_bot.reporting import SHEET_HEADER, SHEET_TITLE, Reporter
+from trading_bot.reporting import CANDIDATE_HEADER, CANDIDATE_TAB, SHEET_HEADER, SHEET_TITLE, Reporter
 
-from .helpers import NOW, environment
+from .helpers import NOW, candidate, environment
 
 
 def filled_env(tmp_path):
@@ -120,3 +120,38 @@ def test_failed_notification_not_marked_sent(tmp_path):
         assert not reporter.notify("safety", "test", "id")
         assert not e.store.get("notified:id")
         assert e.store.events("notification_failure")
+
+
+def test_daily_candidates_upsert_by_session_and_symbol(tmp_path):
+    e = environment(tmp_path)
+    signal = candidate(e.cfg)
+    book, tab = Mock(), Mock()
+    book.worksheet.return_value = tab
+    tab.get_all_values.return_value = [CANDIDATE_HEADER]
+    report_at = NOW + timedelta(minutes=16)
+    with e.store.writer():
+        for at in (NOW, NOW + timedelta(minutes=15), NOW - timedelta(days=1)):
+            e.store.audit("signal", signal.model_dump(mode="json"), at)
+        e.store.audit("candidate_rejected", {
+            "signal_id": signal.signal_id, "reason": "Spread too wide",
+        }, NOW)
+        e.store.audit("candidate_setup_matched", {
+            "symbol": "MSFT", "setups": ["breakout"], "reasons": ["net_reward_risk_below_minimum"],
+        }, NOW)
+        result = e.reporter.sync_scan_candidates(report_at, book=book)
+        assert result == {"status": "SUCCESS", "session_date": "2026-11-10", "symbols": 2}
+        row = ["2026-11-10:AAPL", "2026-11-10", "AAPL", signal.setup, 1, 0, "Spread too wide"]
+        match = ["2026-11-10:MSFT", "2026-11-10", "MSFT", "breakout", 0, 0,
+                 "net_reward_risk_below_minimum"]
+        tab.append_rows.assert_called_once_with([row, match], value_input_option="RAW")
+        tab.get_all_values.return_value = [CANDIDATE_HEADER, list(map(str, row)), list(map(str, match))]
+        e.reporter.sync_scan_candidates(report_at, book=book)
+        tab.batch_update.assert_not_called()
+        e.store.audit("risk_approved", {"signal_id": signal.signal_id}, NOW)
+        e.reporter.sync_scan_candidates(report_at, book=book)
+        row[5] = 1
+        tab.batch_update.assert_called_once_with(
+            [{"range": "A2:G2", "values": [row]}], value_input_option="RAW"
+        )
+        assert tab.append_rows.call_count == 1
+    assert all(call.args == (CANDIDATE_TAB,) for call in book.worksheet.call_args_list)
