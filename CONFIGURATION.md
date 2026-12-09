@@ -84,7 +84,7 @@ Malformed typed values and unsafe endpoints fail closed. Run `python -m trading_
 | `GITHUB_ACTIONS` | `false` | Automatically true on GitHub runners; do not override there. |
 | `SHEETS_ENABLED` | `false` | Explicitly enable writes to dedicated Alpaca Paper Fills tab only. |
 | `GOOGLE_SHEET_ID` | `""` | Target spreadsheet ID, not URL; never writes existing simulated portfolio tabs. |
-| `GOOGLE_SA_JSON_BASE64` | `""` | Base64 service-account JSON, secret; share target sheet with that service account. |
+| `GOOGLE_SA_JSON_BASE64` | `""` | Raw or base64-encoded service-account JSON (secret). Share the target sheet with that service account. |
 | `ALERT_WEBHOOK_URL` | `""` | Optional HTTPS incoming webhook destination; secret. |
 | `ALERT_WEBHOOK_KIND` | `"discord"` | discord uses content; slack uses text. |
 | `REPORTS_DIR` | `"reports"` | Local audit/replay/report export directory; artifacts may contain private trading history. |

@@ -1,8 +1,12 @@
+import base64
+import json
 from datetime import timedelta
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
+import pytest
 import requests
+from pydantic import SecretStr
 
 from trading_bot.execution import Broker
 from trading_bot.reporting import (
@@ -15,6 +19,22 @@ from trading_bot.reporting import (
 )
 
 from .helpers import NOW, candidate, environment
+
+
+@pytest.mark.parametrize("encode", [False, True])
+def test_sheet_book_accepts_service_account_json(monkeypatch, encode):
+    credentials = {"type": "service_account", "private_key": "synthetic"}
+    raw = json.dumps(credentials, indent=2)
+    secret = base64.b64encode(raw.encode()).decode() if encode else f"\n{raw}\n"
+    settings = NS(google_sheet_id="test-sheet", google_sa_json_base64=SecretStr(secret))
+    factory = Mock()
+    monkeypatch.setattr("gspread.service_account_from_dict", factory)
+
+    book = Reporter(settings, None, http=Mock())._sheet_book()
+
+    factory.assert_called_once_with(credentials)
+    factory.return_value.open_by_key.assert_called_once_with("test-sheet")
+    assert book is factory.return_value.open_by_key.return_value
 
 
 def filled_env(tmp_path):

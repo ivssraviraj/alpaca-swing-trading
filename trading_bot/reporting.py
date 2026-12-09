@@ -56,10 +56,16 @@ class Reporter:
     def _sheet_book(self):
         import gspread
 
-        encoded = self.cfg.google_sa_json_base64.get_secret_value()
-        if not self.cfg.google_sheet_id or not encoded:
+        secret = self.cfg.google_sa_json_base64.get_secret_value().strip()
+        if not self.cfg.google_sheet_id or not secret:
             raise ValueError("Missing Sheets configuration")
-        credentials = json.loads(base64.b64decode(encoded, validate=True))
+        try:
+            payload = secret if secret.startswith("{") else base64.b64decode(secret, validate=True)
+            credentials = json.loads(payload)
+        except ValueError:
+            raise ValueError("Sheets credentials must be raw JSON or base64-encoded JSON") from None
+        if not isinstance(credentials, dict):
+            raise ValueError("Sheets credentials must be a JSON object")
         return gspread.service_account_from_dict(credentials).open_by_key(self.cfg.google_sheet_id)
 
     @traced("reporting.notify")
