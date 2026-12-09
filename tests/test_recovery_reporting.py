@@ -23,6 +23,46 @@ def filled_env(tmp_path):
     return e
 
 
+def test_extended_empty_portfolio_does_not_request_market_data(tmp_path):
+    e = environment(tmp_path)
+    market, evidence = Mock(), Mock()
+    with e.store.writer():
+        result = e.broker.monitor_extended(market, evidence, (NOW, NOW, "sip"), lambda: NOW)
+    assert result["positions"] == 0
+    assert not market.mock_calls
+    assert not evidence.mock_calls
+
+
+def test_extended_stop_exit_sells_only_owned_position(tmp_path):
+    e = filled_env(tmp_path)
+    position = e.trading.current_positions[0]
+    e.trading.get_clock = Mock(return_value=NS(is_open=False))
+    now = NOW.replace(hour=22)
+    market = Mock()
+    market.extended_prices.return_value = {position.symbol: 90}
+    market.daily.return_value = {}
+    evidence = Mock()
+    evidence.calendar.return_value = ([], True)
+    window = (now.replace(hour=21), now.replace(hour=23), "sip")
+    with e.store.writer():
+        e.broker.reconcile(now)
+        position_candidate = e.broker.candidates[position.symbol]
+        bid = position_candidate.stop - 0.10
+        market.quote.return_value = NS(at=now - timedelta(minutes=2), bid=bid, ask=bid + 0.01)
+        e.broker.monitor_extended(market, evidence, window, lambda: now)
+        assert not e.trading.cancellations
+        assert len(e.trading.submissions) == 1
+        market.quote.return_value.at = now
+        result = e.broker.monitor_extended(market, evidence, window, lambda: now)
+    assert result["exit_signals"] == 1
+    market.extended_prices.assert_called_with({position.symbol}, *window, now)
+    order = e.trading.submissions[-1]
+    assert order.symbol == position.symbol and order.extended_hours
+    assert order.side.value == "sell" and order.type.value == "limit"
+    assert order.qty == float(position.qty)
+    assert e.trading.cancellations
+
+
 def test_missing_protection_recovery_with_kill_switch_and_ai_off(tmp_path):
     e = filled_env(tmp_path)
     e.trading.roots[0].legs[0].status = "canceled"

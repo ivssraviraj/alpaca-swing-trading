@@ -246,13 +246,19 @@ def _main(argv=None):
                     publish_receipt(receipt, cfg.reports_dir, os.environ)
                     print(json.dumps(result))
                     return 0
+                reporter = Reporter(cfg, store)
+                broker = Broker(trading, cfg, store, args.mode, reporter.notify)
                 if extended:
-                    result = data.check_extended(*extended, datetime.now(timezone.utc))
-                    store.audit("extended_market_data", result)
-                    emit("extended_market_data", **result)
+                    result = broker.monitor_extended(
+                        data,
+                        EvidenceService(news, cfg, store),
+                        extended,
+                        lambda: datetime.now(timezone.utc),
+                    )
+                    reporter.fills()
+                    reporter.sheet()
+                    emit("extended_portfolio_check", "INFO", **result)
                 else:
-                    reporter = Reporter(cfg, store)
-                    broker = Broker(trading, cfg, store, args.mode, reporter.notify)
                     pipeline = Pipeline(
                         cfg,
                         store,

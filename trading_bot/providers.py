@@ -136,29 +136,29 @@ class MarketData:
     def __init__(self, client, settings, store):
         self.client, self.cfg, self.store = client, settings, store
 
-    def check_extended(self, opened, closed, feed, now):
-        """Check for a recent completed SPY bar on the active session's feed."""
-        # Historical SIP and BOATS work with a delay on the free data plan.
+    def extended_prices(self, symbols, opened, closed, feed, now):
+        """Return recent, completed bars for held symbols on delayed historical data."""
         cutoff = min(closed, now - timedelta(minutes=16))
         bar_size = timedelta(minutes=5)
-        result = {"symbol": "SPY", "feed": feed, "scanned": 0}
-        if cutoff < opened + bar_size:
-            return {**result, "status": "EXTENDED_DATA_PENDING"}
+        if not symbols or cutoff < opened + bar_size:
+            return {}
         start = max(opened, cutoff - timedelta(minutes=15))
         request = StockBarsRequest(
-            symbol_or_symbols=["SPY"],
+            symbol_or_symbols=sorted(symbols),
             timeframe=TimeFrame(5, TimeFrameUnit.Minute),
             start=start,
             end=cutoff,
             feed=DataFeed(feed),
         )
-        bars = read_call(self.client.get_stock_bars, request).data.get("SPY", ())
-        timestamps = [bar.timestamp for bar in bars if start <= bar.timestamp <= cutoff - bar_size]
-        return {
-            **result,
-            "status": "EXTENDED_DATA_OK" if timestamps else "EXTENDED_DATA_MISSING",
-            "latest_bar": max(timestamps).isoformat() if timestamps else None,
-        }
+        bars = read_call(self.client.get_stock_bars, request).data
+        prices = {}
+        for symbol in symbols:
+            complete = [
+                bar for bar in bars.get(symbol, ()) if start <= bar.timestamp <= cutoff - bar_size
+            ]
+            if complete:
+                prices[symbol] = max(complete, key=lambda bar: bar.timestamp).close
+        return prices
 
     @traced("market_data.bars")
     def bars(self, symbols, start, end, daily=False, *, timeframe=None):
@@ -311,17 +311,18 @@ class MarketData:
         return result
 
     @traced("market_data.quote")
-    def quote(self, symbol):
+    def quote(self, symbol, *, feed=None):
+        feed = self.cfg.data_feed if feed is None else feed
         raw = read_call(
             self.client.get_stock_latest_quote,
-            StockLatestQuoteRequest(symbol_or_symbols=[symbol], feed=DataFeed(self.cfg.data_feed)),
+            StockLatestQuoteRequest(symbol_or_symbols=[symbol], feed=DataFeed(feed)),
         )[symbol]
         quote = Quote(
             symbol=symbol,
             bid=raw.bid_price,
             ask=raw.ask_price,
             at=raw.timestamp,
-            feed=self.cfg.data_feed,
+            feed=feed,
         )
         emit(
             "quote_received",

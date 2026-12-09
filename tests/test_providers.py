@@ -52,23 +52,25 @@ def test_extended_check_requires_a_recent_completed_bar():
     opened = NOW.replace(minute=0, second=0, microsecond=0)
     closed = opened + timedelta(hours=1)
     assert (
-        data.check_extended(opened, closed, "boats", opened + timedelta(minutes=18))["status"]
-        == "EXTENDED_DATA_PENDING"
+        data.extended_prices({"AAPL"}, opened, closed, "boats", opened + timedelta(minutes=18))
+        == {}
     )
     client.get_stock_bars.assert_not_called()
 
     now = opened + timedelta(minutes=33)
     client.get_stock_bars.return_value = NS(
-        data={"SPY": [NS(timestamp=opened + timedelta(minutes=15))]}
+        data={
+            "AAPL": [
+                NS(timestamp=opened + timedelta(minutes=15), close=200),
+                NS(timestamp=opened + timedelta(minutes=10), close=180),
+            ],
+            "SPY": [NS(timestamp=opened + timedelta(minutes=10), close=500)],
+        }
     )
-    assert data.check_extended(opened, closed, "boats", now)["status"] == "EXTENDED_DATA_MISSING"
-    client.get_stock_bars.return_value.data["SPY"].append(
-        NS(timestamp=opened + timedelta(minutes=10))
-    )
-    result = data.check_extended(opened, closed, "boats", now)
-    assert result["status"] == "EXTENDED_DATA_OK"
-    assert result["latest_bar"] == (opened + timedelta(minutes=10)).isoformat()
-    assert client.get_stock_bars.call_args.args[0].feed.value == "boats"
+    assert data.extended_prices({"AAPL"}, opened, closed, "boats", now) == {"AAPL": 180}
+    request = client.get_stock_bars.call_args.args[0]
+    assert request.feed.value == "boats"
+    assert request.symbol_or_symbols == ["AAPL"]
 
 
 def test_sdk_news_response_contract(tmp_path):

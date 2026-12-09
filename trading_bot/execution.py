@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import ROUND_DOWN, Decimal
+from math import isfinite
+from zoneinfo import ZoneInfo
 
 from alpaca.trading.enums import OrderClass, OrderSide, QueryOrderStatus, TimeInForce
 from alpaca.trading.requests import (
@@ -13,6 +16,7 @@ from alpaca.trading.requests import (
     TakeProfitRequest,
 )
 
+from .calendar import NY
 from .config import PAPER_URL
 from .diagnostics import emit, error_details, traced
 from .models import Approval, Candidate, Event, News, Portfolio, fingerprint
@@ -539,31 +543,10 @@ class Broker:
             c = self.candidates.get(pos.symbol)
             if not c or abs(self.ledger_qty.get(pos.symbol, 0) - float(pos.qty)) > 1e-6:
                 continue
-            entries = [
-                o
-                for o in self.last_orders
-                if str(o.id) in self.owned_ids
-                and o.symbol == pos.symbol
-                and text(o.side) == "buy"
-                and float(o.filled_qty or 0) > 0
-                and str(o.client_order_id) == c.signal_id
-            ]
-            opened = min(
-                (getattr(o, "filled_at", None) or getattr(o, "created_at", now) for o in entries),
-                default=now,
-            )
             missing = any("protective exit " + pos.symbol in r for r in snapshot.reasons)
-            from .exits import managed_exit
-            from .signals import prior_daily
-
-            history = prior_daily(daily[pos.symbol], now) if daily and pos.symbol in daily else None
-            exit_key = "managed_exit:" + c.signal_id
-            reason = self.store.get(exit_key)
-            if reason is None:
-                reason = managed_exit(c, opened, now, events, history, self.cfg)
-                if reason:
-                    # Continue an interrupted close after the original trigger expires.
-                    self.store.put(exit_key, reason)
+            reason = self.position_exit_reason(c, now, events, daily)
+            if reason:
+                self.store.put("managed_exit:" + c.signal_id, reason)
             if missing or reason:
                 if missing:
                     self.notify(
@@ -585,13 +568,142 @@ class Broker:
                 self.recover(pos.symbol, c, now, close=bool(reason))
         return self.reconcile(now)
 
+    def position_exit_reason(self, c, now, events, daily):
+        from .exits import managed_exit
+        from .signals import prior_daily
+
+        reason = self.store.get("managed_exit:" + c.signal_id)
+        if reason:
+            return reason
+        entries = [
+            o
+            for o in self.last_orders
+            if str(o.id) in self.owned_ids
+            and o.symbol == c.symbol
+            and text(o.side) == "buy"
+            and float(o.filled_qty or 0) > 0
+            and str(o.client_order_id) == c.signal_id
+        ]
+        opened = min(
+            (getattr(o, "filled_at", None) or getattr(o, "created_at", now) for o in entries),
+            default=now,
+        )
+        history = prior_daily(daily[c.symbol], now) if daily and c.symbol in daily else None
+        return managed_exit(c, opened, now, events, history, self.cfg)
+
+    def monitor_extended(self, market, evidence, window, clock):
+        now = clock()
+        opened, closed, feed = window
+        self.reconcile(now)
+        symbols = {p.symbol for p in self.positions}
+        summary = {
+            "status": "EXTENDED_DATA_OK",
+            "scanned": 0,
+            "positions": len(symbols),
+            "exit_signals": 0,
+            "unavailable": 0,
+        }
+        if not symbols:
+            return summary
+        owned = {
+            p.symbol
+            for p in self.positions
+            if text(p.side) == "long"
+            and p.symbol in self.candidates
+            and float(p.qty) > 0
+            and abs(self.ledger_qty.get(p.symbol, 0) - float(p.qty)) <= 1e-6
+        }
+        try:
+            prices = market.extended_prices(symbols, opened, closed, feed, now)
+        except Exception as exc:
+            self.store.audit("extended_bars_unavailable", error_details(exc), now)
+            prices = {}
+        daily = (
+            market.daily(sorted(owned), now) if owned and self.cfg.technical_exit_enabled else {}
+        )
+        events = []
+        if owned and self.cfg.earnings_exit_enabled:
+            try:
+                events, _ = evidence.calendar(now)
+            except Exception as exc:
+                self.store.audit("extended_earnings_unavailable", error_details(exc), now)
+        for symbol in sorted(symbols):
+            quote = None
+            try:
+                quote = market.quote(symbol, feed=feed)
+            except Exception as exc:
+                self.store.audit(
+                    "extended_quote_unavailable", {"symbol": symbol, **error_details(exc)}, now
+                )
+            if quote and not self.fresh_exit_quote(quote, clock(), opened, closed):
+                quote = None
+            price = quote.bid if quote else prices.get(symbol)
+            if price is None:
+                summary["unavailable"] += 1
+            candidate = self.candidates.get(symbol) if symbol in owned else None
+            reason = self.position_exit_reason(candidate, now, events, daily) if candidate else None
+            if candidate and reason is None and price is not None:
+                if 0 < price <= candidate.stop:
+                    reason = "stop"
+                elif price >= candidate.target:
+                    reason = "target"
+            self.store.audit(
+                "extended_position_check",
+                {
+                    "symbol": symbol,
+                    "price": price,
+                    "fresh_quote": quote is not None,
+                    "exit_reason": reason,
+                },
+                now,
+            )
+            if not reason:
+                continue
+            summary["exit_signals"] += 1
+            if self.mode != "paper-execute":
+                continue
+            # Delayed prices can flag a breach, but only current evidence can trigger a price exit.
+            if quote is None:
+                self.notify(
+                    "safety",
+                    "Fresh extended-hours exit quote unavailable: " + symbol,
+                    "extended-quote:" + candidate.signal_id,
+                )
+                continue
+            self.mutation_gate()
+            self.store.put("managed_exit:" + candidate.signal_id, reason)
+            self.recover(
+                symbol, candidate, now, close=True, extended=(quote, opened, closed, clock)
+            )
+        if summary["unavailable"]:
+            summary["status"] = (
+                "EXTENDED_DATA_PENDING"
+                if now < opened + timedelta(minutes=21)
+                else "EXTENDED_DATA_MISSING"
+            )
+        return summary
+
+    def fresh_exit_quote(self, quote, now, opened, closed):
+        return (
+            opened <= quote.at <= now < closed
+            and (now - quote.at).total_seconds() <= self.cfg.max_quote_age_seconds
+            and isfinite(quote.bid)
+            and isfinite(quote.ask)
+            and 0 < quote.bid <= quote.ask
+        )
+
     @traced("broker.recover_position")
-    def recover(self, symbol, candidate, now, close=False):
+    def recover(self, symbol, candidate, now, close=False, *, extended=None):
         """Cancel group, wait for terminal state, reread actual position; never oversell."""
         emit("position_recovery_requested", "WARNING", symbol=symbol, close=close)
         self.mutation_gate()
-        clock = read_call(self.client.get_clock)
-        if not clock.is_open:
+        if extended:
+            quote, opened, closed, clock = extended
+            tick = Decimal("0.01") if quote.bid >= 1 else Decimal("0.0001")
+            limit = Decimal(str(quote.bid)).quantize(tick, rounding=ROUND_DOWN)
+            if not close or limit <= 0 or not self.fresh_exit_quote(quote, clock(), opened, closed):
+                return
+        if not extended and not read_call(self.client.get_clock).is_open:
             self.notify(
                 "safety",
                 "PAPER exit recovery waiting for market open: " + symbol,
@@ -601,6 +713,20 @@ class Broker:
         owned_open = [o for o in self.last_orders if o.symbol == symbol and active(o)]
         if any(str(o.id) not in self.owned_ids for o in owned_open):
             raise ValueError("Manual order prevents exit recovery")
+        if extended:
+            if any(
+                text(o.side) == "buy" or getattr(o, "extended_hours", False) for o in owned_open
+            ):
+                return
+            if any(
+                i["symbol"] == symbol and i["state"] in {"RESERVED", "AMBIGUOUS"}
+                for i in self.store.intents()
+            ):
+                return
+            if opened.astimezone(ZoneInfo(NY)).hour in {20, 21}:
+                asset = read_call(self.client.get_asset, symbol)
+                if not (asset.tradable and "overnight_tradable" in (asset.attributes or ())):
+                    return
         # Cancel one member, then reconcile before canceling another. OCO siblings
         # can fill during cancellation; no close request until every member is terminal.
         for order in owned_open:
@@ -615,7 +741,9 @@ class Broker:
         if pos is None:
             return
         qty = float(pos.qty)
-        if qty <= 0 or abs(self.ledger_qty.get(symbol, 0) - qty) > 1e-6:
+        if extended and any(o.symbol == symbol and active(o) for o in self.last_orders):
+            return
+        if text(pos.side) != "long" or qty <= 0 or abs(self.ledger_qty.get(symbol, 0) - qty) > 1e-6:
             raise ValueError("Ownership changed during cancellation")
         close = (
             close
@@ -623,7 +751,22 @@ class Broker:
             or float(pos.current_price) >= candidate.target
         )
         kind = "close" if close else "protect"
-        identifier = "ax-" + fingerprint([candidate.signal_id, kind])[:32]
+        identity = [candidate.signal_id, kind]
+        if extended:
+            if not self.fresh_exit_quote(quote, clock(), opened, closed):
+                return
+            identity.extend(
+                [
+                    "extended",
+                    str(
+                        sum(
+                            i["symbol"] == symbol and i["payload"].get("extended_exit", False)
+                            for i in self.store.intents()
+                        )
+                    ),
+                ]
+            )
+        identifier = "ax-" + fingerprint(identity)[:32]
         if self.by_client_id(identifier) is not None:
             self.notify(
                 "safety",
@@ -632,10 +775,26 @@ class Broker:
             )
             return
         if not self.store.intent(
-            identifier, symbol, {"candidate": candidate.model_dump(mode="json"), "kind": kind}
+            identifier,
+            symbol,
+            {
+                "candidate": candidate.model_dump(mode="json"),
+                "kind": kind,
+                "extended_exit": bool(extended),
+            },
         ):
             return
-        if close:
+        if extended:
+            request = LimitOrderRequest(
+                symbol=symbol,
+                qty=qty,
+                side=OrderSide.SELL,
+                time_in_force=TimeInForce.DAY,
+                limit_price=float(limit),
+                client_order_id=identifier,
+                extended_hours=True,
+            )
+        elif close:
             request = MarketOrderRequest(
                 symbol=symbol,
                 qty=qty,
