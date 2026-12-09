@@ -1,0 +1,99 @@
+{
+  "start": "2026-11-09 00:00:00-05:00",
+  "end_exclusive": "2026-12-05 00:00:00-05:00",
+  "symbols": [
+    "AAPL",
+    "AMD",
+    "IWM",
+    "JPM",
+    "MSFT",
+    "NVDA",
+    "QQQ",
+    "SPY",
+    "XOM"
+  ],
+  "results": {
+    "iex-calendar": {
+      "status": "COMPLETED",
+      "entry_timeframe": "5Min",
+      "entries": 2,
+      "closed_trades": 2,
+      "win_rate": 0.0,
+      "realized_pnl": -317.74833124999975,
+      "unrealized_pnl": -4.661160346586257e-12,
+      "marked_equity": 24682.251668749996,
+      "return_pct": -1.2709933250000138,
+      "max_drawdown_pct": 1.2822370067310893,
+      "funnel": {
+        "technical_candidates": 29,
+        "shortlist_excluded": 0,
+        "queued": 25,
+        "Upcoming earnings calendar unavailable": 19,
+        "Outside entry session": 3,
+        "Price outside entry zone / no-chase ceiling": 1,
+        "entries": 2
+      }
+    },
+    "sip-calendar": {
+      "status": "COMPLETED",
+      "entry_timeframe": "5Min",
+      "entries": 2,
+      "closed_trades": 2,
+      "win_rate": 0.0,
+      "realized_pnl": -317.74833124999975,
+      "unrealized_pnl": -4.661160346586257e-12,
+      "marked_equity": 24682.251668749996,
+      "return_pct": -1.2709933250000138,
+      "max_drawdown_pct": 1.2822370067310893,
+      "funnel": {
+        "technical_candidates": 22,
+        "shortlist_excluded": 0,
+        "queued": 21,
+        "Upcoming earnings calendar unavailable": 16,
+        "Outside entry session": 2,
+        "Price outside entry zone / no-chase ceiling": 1,
+        "entries": 2
+      }
+    },
+    "iex-sensitivity": {
+      "status": "COMPLETED",
+      "entry_timeframe": "5Min",
+      "entries": 5,
+      "closed_trades": 5,
+      "win_rate": 0.0,
+      "realized_pnl": -544.4360374999982,
+      "unrealized_pnl": 2.1600499167107046e-12,
+      "marked_equity": 24455.563962500004,
+      "return_pct": -2.177744149999983,
+      "max_drawdown_pct": 2.177744149999984,
+      "funnel": {
+        "technical_candidates": 23,
+        "shortlist_excluded": 0,
+        "queued": 19,
+        "Price outside entry zone / no-chase ceiling": 11,
+        "Outside entry session": 3,
+        "entries": 5
+      }
+    },
+    "sip-sensitivity": {
+      "status": "COMPLETED",
+      "entry_timeframe": "5Min",
+      "entries": 5,
+      "closed_trades": 5,
+      "win_rate": 0.0,
+      "realized_pnl": -554.2983499999982,
+      "unrealized_pnl": 9.094947017729282e-13,
+      "marked_equity": 24445.701650000003,
+      "return_pct": -2.2171933999999838,
+      "max_drawdown_pct": 2.2171933999999895,
+      "funnel": {
+        "technical_candidates": 18,
+        "shortlist_excluded": 0,
+        "queued": 17,
+        "Price outside entry zone / no-chase ceiling": 10,
+        "entries": 5,
+        "Outside entry session": 2
+      }
+    }
+  }
+}

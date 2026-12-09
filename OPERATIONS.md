@@ -36,7 +36,8 @@ Download the audit artifact for the details:
 | `runtime.jsonl` | Configuration without credentials; lock/cache decisions; provider requests, retries and latency; evidence, AI budget/decisions, risk inputs, broker operations, recovery, replay and reporting |
 | `scan_summary.json` | Counts for the latest completed scan, including AI review attempts and risk approvals |
 | `scan_diagnostics.json` | Initial scan of every universe symbol: coverage, bar freshness, indicator values, setup checks, stop distance, costs/reward-risk and first rejection |
-| `audit.jsonl` | Cumulative durable business audit; debug traces include run IDs and initial/before-AI/after-AI scan phases |
+| `audit.jsonl` | Business audit records written by this invocation; cumulative history remains in the durable database. Debug traces include run IDs and initial/before-AI/after-AI scan phases |
+| `forward_archive.json` | This invocation's candidate/approval/news/event packages and the earnings-calendar coverage it used, including cache hits with the original fetch time and expiry |
 | `universe.json` | Selected symbols, ranking inputs and sector labels, including on cache hits |
 | `replay_scan_examples.json` | Up to three bar-level examples per scanner rejection reason; aggregate counts are in each replay strategy's summary |
 | `run_summary.md` | Local copy of the GitHub summary |

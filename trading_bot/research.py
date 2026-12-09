@@ -382,6 +382,7 @@ def replay(
         mode=mode,
         entry_engine=settings.entry_engine,
         entry_timeframe=settings.entry_timeframe,
+        support_bounce_require_positive_rs=settings.support_bounce_require_positive_rs,
         enabled_setups=list(settings.enabled_setups),
         exit_policy=settings.exit_policy,
         scheduled_cadence=scheduled,
@@ -472,6 +473,38 @@ def fixture_frames(path):
     )
 
 
+def compare_support_bounce_rs(
+    intraday, daily, settings, archive=None, *, scheduled=True, start=None, end_before=None
+):
+    if settings.entry_engine != "PRICE_ACTION" or "support_bounce" not in settings.enabled_setups:
+        raise ValueError("Support-bounce comparison requires the price-action support-bounce setup")
+    results = {}
+    for label, required in (("baseline", False), ("positive_rs", True)):
+        config = settings.model_copy(
+            update={
+                "support_bounce_require_positive_rs": required,
+                "reports_dir": settings.reports_dir / f"support-bounce-{label}",
+            }
+        )
+        results[label] = replay(
+            intraday,
+            daily,
+            config,
+            archive=archive,
+            scheduled=scheduled,
+            start=start,
+            end_before=end_before,
+        )
+    fields = ("entries", "closed_trades", "realized_pnl", "return_pct", "max_drawdown_pct")
+    results["delta"] = {
+        field: results["positive_rs"][field] - results["baseline"][field] for field in fields
+    }
+    (settings.reports_dir / "support_bounce_rs_comparison.json").write_text(
+        json.dumps(results, indent=2)
+    )
+    return results
+
+
 @traced("research.compare")
 def compare(intraday, daily, settings, archive=None):
     results = {}
@@ -527,6 +560,7 @@ def _matrix_scanner(setups):
             settings.max_hold_sessions,
             settings.no_chase_fraction,
             settings.max_stop_fraction,
+            settings.support_bounce_require_positive_rs,
         )
         if key not in cache:
             all_settings = settings.model_copy(update={"enabled_setups": setups})

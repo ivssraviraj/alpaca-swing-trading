@@ -179,6 +179,13 @@ def price_action_scan(
             patterns[setup] = setup in levels
             if setup not in levels:
                 continue
+            if (
+                setup == "support_bounce"
+                and settings.support_bounce_require_positive_rs
+                and (relative is None or not isfinite(relative) or relative <= 0)
+            ):
+                failures[setup] = "relative_strength_not_positive"
+                continue
             price = float(signal.close)
             if price < settings.min_price:
                 failures[setup] = "price_below_minimum"

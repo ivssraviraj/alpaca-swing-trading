@@ -181,11 +181,15 @@ class EvidenceService:
 
     @traced("evidence.earnings_calendar")
     def calendar(self, now):
-        key = "earnings-calendar:" + now.astimezone(ZoneInfo(NY)).strftime("%Y-%m-%dT%H")
+        # Old caches contain only events and cannot establish empty-calendar provenance.
+        key = "earnings-calendar:v2:" + now.astimezone(ZoneInfo(NY)).strftime("%Y-%m-%dT%H")
         cached = self.store.get(key)
         if cached is not None:
-            emit("earnings_calendar_cache_hit", events=len(cached), as_of=now)
-            return [Event.model_validate(e) for e in cached], True
+            events = [Event.model_validate(e) for e in cached["events"]]
+            # Export the evidence used by this invocation without renewing its coverage.
+            self.store.audit("calendar_snapshot", cached["snapshot"], now)
+            emit("earnings_calendar_cache_hit", events=len(events), as_of=now)
+            return events, True
         if not self.cfg.finnhub_api_key.get_secret_value():
             emit(
                 "earnings_calendar_unavailable",
@@ -231,7 +235,14 @@ class EvidenceService:
                     },
                 )
             )
-        self.store.put(key, [e.model_dump(mode="json") for e in events])
+        snapshot = {
+            "known_at": now.isoformat(),
+            "valid_until": (now + timedelta(hours=1)).isoformat(),
+            "source": "Finnhub earnings calendar",
+        }
+        self.store.put(
+            key, {"events": [e.model_dump(mode="json") for e in events], "snapshot": snapshot}
+        )
         emit(
             "earnings_calendar_received",
             "INFO",
@@ -240,15 +251,7 @@ class EvidenceService:
             forward_days=30,
             exact_release_times_verified=False,
         )
-        self.store.audit(
-            "calendar_snapshot",
-            {
-                "known_at": now.isoformat(),
-                "valid_until": (now + timedelta(hours=1)).isoformat(),
-                "source": "Finnhub earnings calendar",
-            },
-            now,
-        )
+        self.store.audit("calendar_snapshot", snapshot, now)
         return events, True
 
     @traced("evidence.macro_calendar")

@@ -162,9 +162,14 @@ are not fills. Stable client IDs survive workflow retries. An ambiguous reserved
 intent remains blocked until broker evidence or deliberate operator reconciliation
 resolves it; absence from one response never permits blind resubmission.
 
-`reports/audit.jsonl` exports the journal. `forward_archive.json` exports original
+`reports/audit.jsonl` exports this invocation's journal records; cumulative history
+remains in the database. `forward_archive.json` exports this invocation's original
 candidate/approval/news/event packages and calendar coverage snapshots for later
-point-in-time research. Exact candidate hashes must match; changed historical data
+point-in-time research. The hourly earnings cache stores events together with their
+original coverage snapshot. Each cache use journals that snapshot for the current
+export without changing its fetch time or extending its expiry, including when the
+calendar is empty. The versioned cache key causes one fresh fetch after upgrading
+from event-only caches. Exact candidate hashes must match; changed historical data
 or universe/regime context causes a deferred comparison, not a fabricated approval.
 
 ## Interface references checked during implementation

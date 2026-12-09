@@ -34,13 +34,26 @@ optimizations, not prerequisites for correctness.
 |---|---|
 | `python -m trading_bot test` | Offline pytest suite; no credentials required |
 | `python -m trading_bot validate-config` | Validate settings without printing secrets |
-| `python -m trading_bot check-alpaca` | Read-only paper account, clock, configured-feed bars |
+| `python -m trading_bot check-alpaca` | Read-only paper account, clock, intraday and daily bars |
 | `python -m trading_bot check-ai` | One small billed structured-output API check; no trade authority |
 | `python -m trading_bot observe` | Reconcile and scan; never submit/cancel orders |
 | `python -m trading_bot paper-dry-run` | Full evaluation and risk proposals; never mutate broker orders |
 | `python -m trading_bot paper-execute` | Explicitly gated paper entries and exit management |
 | `python -m trading_bot weekly-report` | Write local report; webhook only on Saturday in New York |
 | `python -m trading_bot replay --days 100` | Historical data retrieval and chronological research; no orders |
+
+Run a two-variant support-bounce replay with scheduled scans. Both variants reuse
+the same bars and settings and differ only in the relative-strength gate.
+
+```bash
+python -m trading_bot replay --compare-support-bounce-rs --days 60 \
+  --symbols AAPL JPM MSFT NVDA --archive /path/to/historical-evidence.json
+```
+
+Pass `--fixture` for an offline run. For a technical sensitivity test without
+historical earnings coverage, set `REQUIRE_EVENT_CALENDAR=false` for that replay
+command. The report `support_bounce_rs_comparison.json` includes both variants and
+their P&L difference.
 
 Run the complete offline fixture research without secrets:
 
@@ -65,7 +78,7 @@ python3 -m scripts.screen_swing_universe
 python3 -m scripts.screen_swing_universe --reference /path/to/security_reference.csv
 ```
 
-The script reads Alpaca credentials and the feed from the environment or local
+The script reads Alpaca credentials and `DAILY_DATA_FEED` from the environment or local
 `.env`. It screens active, tradable assets on supported U.S. exchanges for
 60 consecutive completed daily bars, a latest close of at least $5, and a
 20-session median dollar volume of at least $10 million. Dollar volume is

@@ -20,6 +20,7 @@ jobs:
           APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
           APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
           DATA_FEED: ${{ vars.DATA_FEED || 'iex' }}
+          DAILY_DATA_FEED: ${{ vars.DAILY_DATA_FEED || 'sip' }}
           LOG_LEVEL: ${{ vars.LOG_LEVEL || 'DEBUG' }}
           DEBUG_TRACES_ENABLED: ${{ vars.DEBUG_TRACES_ENABLED || 'true' }}
           PYTHONUNBUFFERED: '1'

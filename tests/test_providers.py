@@ -2,6 +2,7 @@ from datetime import timedelta
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
+import pandas as pd
 import pytest
 import requests
 from alpaca.data.historical import StockHistoricalDataClient
@@ -198,3 +199,35 @@ def test_universe_daily_reuse_liquidity_and_snapshot(tmp_path):
         assert service.build(NOW) == selected
         assert broker.get_all_assets.call_count == 1
         assert (settings.reports_dir / "universe.json").exists()
+
+
+def test_completed_daily_sip_and_intraday_iex_requests(tmp_path):
+    settings = cfg(tmp_path, data_feed="iex", daily_data_feed="sip")
+    store = Store(settings.state_path)
+    client = Mock()
+    now = NOW.replace(hour=5, minute=5, second=0)  # 00:05 ET
+    index = pd.MultiIndex.from_tuples(
+        [("AAPL", pd.Timestamp("2026-11-09T05:00:00Z"))],
+        names=["symbol", "timestamp"],
+    )
+    client.get_stock_bars.return_value = NS(
+        df=pd.DataFrame(
+            {"open": [10], "high": [12], "low": [9], "close": [11], "volume": [100]},
+            index=index,
+        )
+    )
+    data = MarketData(client, settings, store)
+    with store.writer():
+        assert len(data.daily(["AAPL"], now)["AAPL"]) == 1
+        assert len(data.daily(["AAPL"], now)["AAPL"]) == 1
+        client.get_stock_bars.assert_called_once()
+        daily_request = client.get_stock_bars.call_args.args[0]
+        assert daily_request.feed.value == "sip"
+        assert str(daily_request.timeframe) == "1Day"
+        assert daily_request.end == (now - timedelta(minutes=16)).replace(tzinfo=None)
+        assert store.get_bars("daily:iex", "2026-11-10", ["AAPL"]) == {}
+
+        data.bars(["AAPL"], now - timedelta(days=7), now)
+        intraday_request = client.get_stock_bars.call_args.args[0]
+        assert intraday_request.feed.value == "iex"
+        assert intraday_request.end == now.replace(tzinfo=None)

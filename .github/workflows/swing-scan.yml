@@ -60,6 +60,7 @@ jobs:
       AI_DAILY_BUDGET_USD: ${{ vars.AI_DAILY_BUDGET_USD || '1' }}
       AI_MAX_CALLS_DAILY: ${{ vars.AI_MAX_CALLS_DAILY || '30' }}
       DATA_FEED: ${{ vars.DATA_FEED || 'iex' }}
+      DAILY_DATA_FEED: ${{ vars.DAILY_DATA_FEED || 'sip' }}
       UNIVERSE_SIZE: ${{ vars.UNIVERSE_SIZE || '100' }}
       SHEETS_ENABLED: ${{ vars.SHEETS_ENABLED || 'false' }}
       LOG_LEVEL: ${{ vars.LOG_LEVEL || 'DEBUG' }}

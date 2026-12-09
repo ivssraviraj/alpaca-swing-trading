@@ -97,7 +97,10 @@ def test_multiple_setups_qualify_independently(tmp_path):
     assert all(c.stop < c.entry_low and c.entry_high < c.target for c in chosen)
 
 
-def test_support_bounce_uses_range_resistance_and_survives_hostile_market(tmp_path):
+@pytest.mark.parametrize("benchmark_change", [-1, 0, 1, None])
+def test_support_bounce_uses_range_resistance_and_survives_hostile_market(
+    tmp_path, benchmark_change
+):
     bars, daily = aligned_frames()
     daily["open"] = daily["close"] = 100
     daily["low"], daily["high"] = 98, 101
@@ -110,6 +113,20 @@ def test_support_bounce_uses_range_resistance_and_survives_hostile_market(tmp_pa
     candidates = scan("AAPL", "Fixture", bars, daily, daily, [], state, options, NOW)
     assert len(candidates) == 1 and candidates[0].setup == "support_bounce"
     assert candidates[0].stop < 98 < candidates[0].reference < candidates[0].target < 108
+    benchmark = daily.copy()
+    if benchmark_change is None:
+        benchmark = benchmark.iloc[:0]
+    else:
+        benchmark.iloc[-1, benchmark.columns.get_loc("close")] += benchmark_change
+    gated = options.model_copy(update={"support_bounce_require_positive_rs": True})
+    diagnostics = {}
+    filtered = scan(
+        "AAPL", "Fixture", bars, daily, benchmark, [], state, gated, NOW, diagnostics=diagnostics
+    )
+    passes = benchmark_change == -1
+    assert bool(filtered) == passes
+    if not passes:
+        assert diagnostics["plan_failures"]["support_bounce"] == "relative_strength_not_positive"
 
 
 def test_structure_ignores_open_daily_bar_and_unconfirmed_pivot():

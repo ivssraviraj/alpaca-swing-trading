@@ -97,7 +97,7 @@ ENTRY_ENGINE=LEGACY python -m trading_bot replay \
 python -m trading_bot replay --fixture tests/fixtures/market.json \
   --archive tests/fixtures/events.json --price-action-matrix --every-bar
 
-DATA_FEED=iex REQUIRE_EVENT_CALENDAR=true python -m trading_bot replay \
+DATA_FEED=iex DAILY_DATA_FEED=iex REQUIRE_EVENT_CALENDAR=true python -m trading_bot replay \
   --fixture /tmp/swing-real-bars.json --archive /tmp/swing-real-evidence.json \
   --price-action-matrix --boundaries 2026-11-09 2026-11-25 2026-12-02 2026-12-05
 ```

@@ -1,0 +1,2 @@
+symbol,setup,regime,sector,entry_time,exit_time,quantity,entry,exit,pnl,reason,hold_sessions
+NVDA,support_bounce,NEUTRAL,Information Technology,2026-12-03T17:50:00+00:00,2026-12-04T14:30:00+00:00,19,151.929675,139.91488750000002,-228.28096249999967,stop_gap,1

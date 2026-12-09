@@ -21,7 +21,7 @@ NY = ZoneInfo("America/New_York")
 PAPER = "https://paper-api.alpaca.markets"
 DATA = "https://data.alpaca.markets"
 EXCHANGES = {"NASDAQ", "NYSE", "AMEX", "ARCA", "NYSEARCA", "BATS", "TXSE"}
-ENV_KEYS = {"APCA_API_KEY_ID", "APCA_API_SECRET_KEY", "DATA_FEED"}
+ENV_KEYS = {"APCA_API_KEY_ID", "APCA_API_SECRET_KEY", "DAILY_DATA_FEED"}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -159,12 +159,16 @@ def screen(api, feed, reference_path, now):
     symbols = sorted(eligible)
     counts["symbols_requested_for_bars"] = len(symbols)
     batch_size = 100
+    end = datetime.combine(last + timedelta(days=1), datetime.min.time(), NY)
+    end -= timedelta(seconds=1)
+    if feed == "sip":
+        end = min(end, now - timedelta(minutes=16))
     for offset in range(0, len(symbols), batch_size):
         batch = symbols[offset : offset + batch_size]
         bars = api.bars(
             batch,
             datetime.fromisoformat(sessions[-60]).replace(tzinfo=NY).isoformat(),
-            (datetime.combine(last + timedelta(days=1), datetime.min.time(), NY)).isoformat(),
+            end.isoformat(),
             feed,
         )
         for symbol in batch:
@@ -227,9 +231,9 @@ def main():
     args = parser.parse_args()
     try:
         env = load_env()
-        feed = args.feed or env.get("DATA_FEED") or "iex"
+        feed = args.feed or env.get("DAILY_DATA_FEED") or "sip"
         if feed not in {"iex", "sip"}:
-            raise ValueError("DATA_FEED must be iex or sip")
+            raise ValueError("DAILY_DATA_FEED must be iex or sip")
         report = screen(Alpaca(env), feed, args.reference, datetime.now(NY))
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n")

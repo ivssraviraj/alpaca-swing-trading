@@ -70,7 +70,7 @@ class Universe:
             self.cfg.min_daily_bars,
             self.cfg.min_price,
             self.cfg.min_daily_dollar_volume,
-            self.cfg.data_feed,
+            self.cfg.daily_data_feed,
             fingerprint(sectors),
         ]
         key = (
@@ -154,7 +154,7 @@ class Universe:
                             price=float(last.close),
                             median_daily_dollar_volume=dollar_volume,
                             selected_at=now.isoformat(),
-                            source="Alpaca assets + " + self.cfg.data_feed,
+                            source="Alpaca assets + " + self.cfg.daily_data_feed,
                             reason="eligible",
                         )
                     )

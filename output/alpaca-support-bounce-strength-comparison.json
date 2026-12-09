@@ -1,0 +1,782 @@
+{
+  "calendar_gated": {
+    "start": "2026-11-09 00:00:00-05:00",
+    "end_exclusive": "2026-12-05 00:00:00-05:00",
+    "symbols": [
+      "AAPL",
+      "AMD",
+      "IWM",
+      "JPM",
+      "MSFT",
+      "NVDA",
+      "QQQ",
+      "SPY",
+      "XOM"
+    ],
+    "baseline": {
+      "status": "COMPLETED",
+      "mode": "technical",
+      "entry_engine": "PRICE_ACTION",
+      "entry_timeframe": "5Min",
+      "support_bounce_require_positive_rs": false,
+      "enabled_setups": [
+        "support_bounce",
+        "breakout",
+        "breakout_retest",
+        "pullback",
+        "trend_continuation",
+        "relative_strength_breakout",
+        "gap_and_go"
+      ],
+      "exit_policy": "STRUCTURE",
+      "scheduled_cadence": true,
+      "symbols": 9,
+      "bars": 13716,
+      "observed_from": "2026-11-09 14:30:00+00:00",
+      "observed_to": "2026-12-04 20:55:00+00:00",
+      "starting_capital": 25000.0,
+      "entries": 2,
+      "closed_trades": 2,
+      "wins": 0,
+      "win_rate": 0.0,
+      "realized_pnl": -317.74833124999975,
+      "unrealized_pnl": -4.661160346586257e-12,
+      "marked_equity": 24682.251668749996,
+      "return_pct": -1.2709933250000138,
+      "avg_winner": null,
+      "avg_loser": -158.87416562499988,
+      "profit_factor": 0.0,
+      "expectancy": -158.87416562499988,
+      "max_drawdown_pct": 1.2822370067310893,
+      "mean_hold_sessions": 1.0,
+      "median_hold_sessions": 1.0,
+      "max_hold_sessions": 15,
+      "open_positions": [],
+      "mean_exposure": 0.008046339712587785,
+      "by_setup": {
+        "support_bounce": {
+          "trades": 2,
+          "pnl": -317.74833124999975,
+          "wins": 0
+        }
+      },
+      "by_regime": {
+        "HOSTILE": {
+          "trades": 1,
+          "pnl": -89.46736875000005,
+          "wins": 0
+        },
+        "NEUTRAL": {
+          "trades": 1,
+          "pnl": -228.28096249999967,
+          "wins": 0
+        }
+      },
+      "by_symbol": {
+        "JPM": {
+          "trades": 1,
+          "pnl": -89.46736875000005,
+          "wins": 0
+        },
+        "NVDA": {
+          "trades": 1,
+          "pnl": -228.28096249999967,
+          "wins": 0
+        }
+      },
+      "by_sector": {
+        "Financials": {
+          "trades": 1,
+          "pnl": -89.46736875000005,
+          "wins": 0
+        },
+        "Information Technology": {
+          "trades": 1,
+          "pnl": -228.28096249999967,
+          "wins": 0
+        }
+      },
+      "exits": {
+        "stop_gap": 2
+      },
+      "funnel": {
+        "technical_candidates": 22,
+        "shortlist_excluded": 0,
+        "queued": 21,
+        "Upcoming earnings calendar unavailable": 16,
+        "Outside entry session": 2,
+        "Price outside entry zone / no-chase ceiling": 1,
+        "entries": 2
+      },
+      "scanner_rejection_counts": {
+        "missing_stale_or_unconfirmed_candles": 112,
+        "no_matching_setup": 2669,
+        "net_reward_risk_below_minimum": 55,
+        "stop_distance_exceeds_limit": 1
+      },
+      "setup_plan_rejection_counts": {
+        "5Min:missing_stale_or_unconfirmed_candles": 112,
+        "support_bounce:net_reward_risk_below_minimum": 46,
+        "gap_and_go:net_reward_risk_below_minimum": 2,
+        "pullback:net_reward_risk_below_minimum": 7,
+        "support_bounce:stop_distance_exceeds_limit": 1,
+        "trend_continuation:net_reward_risk_below_minimum": 1
+      },
+      "annualized_return": null,
+      "sharpe": null,
+      "sortino": null,
+      "spy_buy_hold_return": -0.018566316456293364,
+      "coverage": {
+        "AAPL": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "AMD": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "IWM": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "JPM": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "MSFT": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "NVDA": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "QQQ": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "SPY": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "XOM": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        }
+      },
+      "slippage_bps": 10.0,
+      "spread_bps": 5.0,
+      "fee_per_share": 0.0,
+      "calendar_required": true,
+      "caveats": [
+        "Bar-open quotes/spreads are modeled, not observed executions; no queue/partial-fill or halt simulation",
+        "30-second publication grace defers fills to the following available bar open",
+        "Stops use gap-open/stop adverse fills; both levels touched uses stop-first assumption",
+        "Current-universe survivorship and split-adjusted data biases; dividends excluded",
+        "No profitability or statistical significance inferred from fixtures or small samples",
+        "Historical AI requires contemporaneously archived evidence and matching decisions"
+      ]
+    },
+    "positive_rs": {
+      "status": "COMPLETED",
+      "mode": "technical",
+      "entry_engine": "PRICE_ACTION",
+      "entry_timeframe": "5Min",
+      "support_bounce_require_positive_rs": true,
+      "enabled_setups": [
+        "support_bounce",
+        "breakout",
+        "breakout_retest",
+        "pullback",
+        "trend_continuation",
+        "relative_strength_breakout",
+        "gap_and_go"
+      ],
+      "exit_policy": "STRUCTURE",
+      "scheduled_cadence": true,
+      "symbols": 9,
+      "bars": 13716,
+      "observed_from": "2026-11-09 14:30:00+00:00",
+      "observed_to": "2026-12-04 20:55:00+00:00",
+      "starting_capital": 25000.0,
+      "entries": 0,
+      "closed_trades": 0,
+      "wins": 0,
+      "win_rate": null,
+      "realized_pnl": 0.0,
+      "unrealized_pnl": 0.0,
+      "marked_equity": 25000.0,
+      "return_pct": 0.0,
+      "avg_winner": null,
+      "avg_loser": null,
+      "profit_factor": null,
+      "expectancy": null,
+      "max_drawdown_pct": 0.0,
+      "mean_hold_sessions": null,
+      "median_hold_sessions": null,
+      "max_hold_sessions": 15,
+      "open_positions": [],
+      "mean_exposure": 0.0,
+      "by_setup": {},
+      "by_regime": {},
+      "by_symbol": {},
+      "by_sector": {},
+      "exits": {},
+      "funnel": {
+        "technical_candidates": 14,
+        "shortlist_excluded": 0,
+        "queued": 13,
+        "Upcoming earnings calendar unavailable": 13
+      },
+      "scanner_rejection_counts": {
+        "missing_stale_or_unconfirmed_candles": 114,
+        "no_matching_setup": 2699,
+        "net_reward_risk_below_minimum": 27,
+        "relative_strength_not_positive": 39
+      },
+      "setup_plan_rejection_counts": {
+        "5Min:missing_stale_or_unconfirmed_candles": 114,
+        "support_bounce:net_reward_risk_below_minimum": 18,
+        "support_bounce:relative_strength_not_positive": 39,
+        "gap_and_go:net_reward_risk_below_minimum": 2,
+        "pullback:net_reward_risk_below_minimum": 7,
+        "trend_continuation:net_reward_risk_below_minimum": 1
+      },
+      "annualized_return": null,
+      "sharpe": null,
+      "sortino": null,
+      "spy_buy_hold_return": -0.018566316456293364,
+      "coverage": {
+        "AAPL": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "AMD": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "IWM": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "JPM": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "MSFT": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "NVDA": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "QQQ": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "SPY": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        },
+        "XOM": {
+          "bars": 1446,
+          "expected": 1446,
+          "fraction": 1.0
+        }
+      },
+      "slippage_bps": 10.0,
+      "spread_bps": 5.0,
+      "fee_per_share": 0.0,
+      "calendar_required": true,
+      "caveats": [
+        "Bar-open quotes/spreads are modeled, not observed executions; no queue/partial-fill or halt simulation",
+        "30-second publication grace defers fills to the following available bar open",
+        "Stops use gap-open/stop adverse fills; both levels touched uses stop-first assumption",
+        "Current-universe survivorship and split-adjusted data biases; dividends excluded",
+        "No profitability or statistical significance inferred from fixtures or small samples",
+        "Historical AI requires contemporaneously archived evidence and matching decisions"
+      ]
+    },
+    "delta": {
+      "entries": -2,
+      "closed_trades": -2,
+      "realized_pnl": 317.74833124999975,
+      "return_pct": 1.2709933250000138,
+      "max_drawdown_pct": -1.2822370067310893
+    }
+  },
+  "wider_technical_sensitivity": {
+    "start": "2026-09-08 00:00:00-04:00",
+    "end_exclusive": "2026-12-05 00:00:00-05:00",
+    "symbols": [
+      "AAPL",
+      "AMD",
+      "IWM",
+      "JPM",
+      "MSFT",
+      "NVDA",
+      "QQQ",
+      "SPY",
+      "XOM"
+    ],
+    "baseline": {
+      "status": "COMPLETED",
+      "mode": "technical",
+      "entry_engine": "PRICE_ACTION",
+      "entry_timeframe": "5Min",
+      "support_bounce_require_positive_rs": false,
+      "enabled_setups": [
+        "support_bounce",
+        "breakout",
+        "breakout_retest",
+        "pullback",
+        "trend_continuation",
+        "relative_strength_breakout",
+        "gap_and_go"
+      ],
+      "exit_policy": "STRUCTURE",
+      "scheduled_cadence": true,
+      "symbols": 9,
+      "bars": 43896,
+      "observed_from": "2026-09-08 13:30:00+00:00",
+      "observed_to": "2026-12-04 20:55:00+00:00",
+      "starting_capital": 25000.0,
+      "entries": 13,
+      "closed_trades": 13,
+      "wins": 2,
+      "win_rate": 0.15384615384615385,
+      "realized_pnl": -641.8160624999975,
+      "unrealized_pnl": -4.320099833421409e-12,
+      "marked_equity": 24358.183937499998,
+      "return_pct": -2.567264250000012,
+      "avg_winner": 165.58052499999988,
+      "avg_loser": -88.45246477272703,
+      "profit_factor": 0.3403585199955057,
+      "expectancy": -49.370466346153655,
+      "max_drawdown_pct": 2.9096356523353695,
+      "mean_hold_sessions": 3.3846153846153846,
+      "median_hold_sessions": 1.0,
+      "max_hold_sessions": 15,
+      "open_positions": [],
+      "mean_exposure": 0.073191259748725,
+      "by_setup": {
+        "support_bounce": {
+          "trades": 4,
+          "pnl": -268.1407937499999,
+          "wins": 1
+        },
+        "trend_continuation": {
+          "trades": 4,
+          "pnl": -31.996243749999337,
+          "wins": 1
+        },
+        "breakout_retest": {
+          "trades": 4,
+          "pnl": -234.76509999999894,
+          "wins": 0
+        },
+        "gap_and_go": {
+          "trades": 1,
+          "pnl": -106.91392499999944,
+          "wins": 0
+        }
+      },
+      "by_regime": {
+        "NEUTRAL": {
+          "trades": 9,
+          "pnl": -360.1873999999982,
+          "wins": 2
+        },
+        "HOSTILE": {
+          "trades": 4,
+          "pnl": -281.6286624999994,
+          "wins": 0
+        }
+      },
+      "by_symbol": {
+        "MSFT": {
+          "trades": 3,
+          "pnl": 28.420143750000534,
+          "wins": 1
+        },
+        "XOM": {
+          "trades": 2,
+          "pnl": 113.96035000000012,
+          "wins": 1
+        },
+        "NVDA": {
+          "trades": 4,
+          "pnl": -518.3718437499991,
+          "wins": 0
+        },
+        "AAPL": {
+          "trades": 2,
+          "pnl": -94.56034999999974,
+          "wins": 0
+        },
+        "AMD": {
+          "trades": 1,
+          "pnl": -91.73781249999934,
+          "wins": 0
+        },
+        "JPM": {
+          "trades": 1,
+          "pnl": -79.52655000000004,
+          "wins": 0
+        }
+      },
+      "by_sector": {
+        "Information Technology": {
+          "trades": 10,
+          "pnl": -676.2498624999977,
+          "wins": 1
+        },
+        "Energy": {
+          "trades": 2,
+          "pnl": 113.96035000000012,
+          "wins": 1
+        },
+        "Financials": {
+          "trades": 1,
+          "pnl": -79.52655000000004,
+          "wins": 0
+        }
+      },
+      "exits": {
+        "target": 2,
+        "stop_gap": 5,
+        "stop": 5,
+        "time": 1
+      },
+      "funnel": {
+        "technical_candidates": 78,
+        "shortlist_excluded": 0,
+        "queued": 63,
+        "entries": 13,
+        "Price outside entry zone / no-chase ceiling": 30,
+        "limit_unfilled": 15,
+        "Portfolio, cash or risk limit exceeded": 1,
+        "Sector concentration limit": 1,
+        "Outside entry session": 3
+      },
+      "scanner_rejection_counts": {
+        "missing_stale_or_unconfirmed_candles": 338,
+        "no_matching_setup": 8047,
+        "net_reward_risk_below_minimum": 252,
+        "stop_distance_exceeds_limit": 1
+      },
+      "setup_plan_rejection_counts": {
+        "5Min:missing_stale_or_unconfirmed_candles": 338,
+        "support_bounce:net_reward_risk_below_minimum": 159,
+        "breakout_retest:net_reward_risk_below_minimum": 25,
+        "pullback:net_reward_risk_below_minimum": 51,
+        "trend_continuation:net_reward_risk_below_minimum": 18,
+        "gap_and_go:net_reward_risk_below_minimum": 4,
+        "breakout:net_reward_risk_below_minimum": 9,
+        "relative_strength_breakout:net_reward_risk_below_minimum": 8,
+        "trend_continuation:stop_distance_exceeds_limit": 3,
+        "support_bounce:stop_distance_exceeds_limit": 1
+      },
+      "annualized_return": null,
+      "sharpe": -3.708257083470182,
+      "sortino": -4.077972056631503,
+      "spy_buy_hold_return": -0.05317565063617036,
+      "coverage": {
+        "AAPL": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "AMD": {
+          "bars": 4876,
+          "expected": 4878,
+          "fraction": 0.999589995899959
+        },
+        "IWM": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "JPM": {
+          "bars": 4876,
+          "expected": 4878,
+          "fraction": 0.999589995899959
+        },
+        "MSFT": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "NVDA": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "QQQ": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "SPY": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "XOM": {
+          "bars": 4876,
+          "expected": 4878,
+          "fraction": 0.999589995899959
+        }
+      },
+      "slippage_bps": 10.0,
+      "spread_bps": 5.0,
+      "fee_per_share": 0.0,
+      "calendar_required": false,
+      "caveats": [
+        "Bar-open quotes/spreads are modeled, not observed executions; no queue/partial-fill or halt simulation",
+        "30-second publication grace defers fills to the following available bar open",
+        "Stops use gap-open/stop adverse fills; both levels touched uses stop-first assumption",
+        "Current-universe survivorship and split-adjusted data biases; dividends excluded",
+        "No profitability or statistical significance inferred from fixtures or small samples",
+        "Historical AI requires contemporaneously archived evidence and matching decisions"
+      ]
+    },
+    "positive_rs": {
+      "status": "COMPLETED",
+      "mode": "technical",
+      "entry_engine": "PRICE_ACTION",
+      "entry_timeframe": "5Min",
+      "support_bounce_require_positive_rs": true,
+      "enabled_setups": [
+        "support_bounce",
+        "breakout",
+        "breakout_retest",
+        "pullback",
+        "trend_continuation",
+        "relative_strength_breakout",
+        "gap_and_go"
+      ],
+      "exit_policy": "STRUCTURE",
+      "scheduled_cadence": true,
+      "symbols": 9,
+      "bars": 43896,
+      "observed_from": "2026-09-08 13:30:00+00:00",
+      "observed_to": "2026-12-04 20:55:00+00:00",
+      "starting_capital": 25000.0,
+      "entries": 10,
+      "closed_trades": 10,
+      "wins": 1,
+      "win_rate": 0.1,
+      "realized_pnl": -419.7278499999977,
+      "unrealized_pnl": 5.6843418860808015e-12,
+      "marked_equity": 24580.272150000008,
+      "return_pct": -1.6789113999999716,
+      "avg_winner": 245.4417499999999,
+      "avg_loser": -73.90773333333307,
+      "profit_factor": 0.368991231709929,
+      "expectancy": -41.972784999999774,
+      "max_drawdown_pct": 1.678911399999968,
+      "mean_hold_sessions": 4.0,
+      "median_hold_sessions": 1.5,
+      "max_hold_sessions": 15,
+      "open_positions": [],
+      "mean_exposure": 0.06728650487347423,
+      "by_setup": {
+        "trend_continuation": {
+          "trades": 4,
+          "pnl": -31.996243749999337,
+          "wins": 1
+        },
+        "support_bounce": {
+          "trades": 1,
+          "pnl": -46.05258125000003,
+          "wins": 0
+        },
+        "breakout_retest": {
+          "trades": 4,
+          "pnl": -234.76509999999894,
+          "wins": 0
+        },
+        "gap_and_go": {
+          "trades": 1,
+          "pnl": -106.91392499999944,
+          "wins": 0
+        }
+      },
+      "by_regime": {
+        "NEUTRAL": {
+          "trades": 7,
+          "pnl": -217.62573749999837,
+          "wins": 1
+        },
+        "HOSTILE": {
+          "trades": 3,
+          "pnl": -202.10211249999935,
+          "wins": 0
+        }
+      },
+      "by_symbol": {
+        "XOM": {
+          "trades": 2,
+          "pnl": 113.96035000000012,
+          "wins": 1
+        },
+        "NVDA": {
+          "trades": 3,
+          "pnl": -290.0908812499995,
+          "wins": 0
+        },
+        "MSFT": {
+          "trades": 2,
+          "pnl": -57.29915624999933,
+          "wins": 0
+        },
+        "AAPL": {
+          "trades": 2,
+          "pnl": -94.56034999999974,
+          "wins": 0
+        },
+        "AMD": {
+          "trades": 1,
+          "pnl": -91.73781249999934,
+          "wins": 0
+        }
+      },
+      "by_sector": {
+        "Energy": {
+          "trades": 2,
+          "pnl": 113.96035000000012,
+          "wins": 1
+        },
+        "Information Technology": {
+          "trades": 8,
+          "pnl": -533.6881999999978,
+          "wins": 0
+        }
+      },
+      "exits": {
+        "stop_gap": 3,
+        "stop": 5,
+        "target": 1,
+        "time": 1
+      },
+      "funnel": {
+        "technical_candidates": 67,
+        "shortlist_excluded": 0,
+        "queued": 52,
+        "entries": 10,
+        "Price outside entry zone / no-chase ceiling": 25,
+        "limit_unfilled": 14,
+        "Portfolio, cash or risk limit exceeded": 1,
+        "Sector concentration limit": 1,
+        "Outside entry session": 1
+      },
+      "scanner_rejection_counts": {
+        "missing_stale_or_unconfirmed_candles": 342,
+        "no_matching_setup": 8126,
+        "net_reward_risk_below_minimum": 170,
+        "relative_strength_not_positive": 98
+      },
+      "setup_plan_rejection_counts": {
+        "5Min:missing_stale_or_unconfirmed_candles": 342,
+        "support_bounce:net_reward_risk_below_minimum": 77,
+        "support_bounce:relative_strength_not_positive": 98,
+        "breakout_retest:net_reward_risk_below_minimum": 25,
+        "pullback:net_reward_risk_below_minimum": 51,
+        "trend_continuation:net_reward_risk_below_minimum": 18,
+        "gap_and_go:net_reward_risk_below_minimum": 4,
+        "breakout:net_reward_risk_below_minimum": 9,
+        "relative_strength_breakout:net_reward_risk_below_minimum": 8,
+        "trend_continuation:stop_distance_exceeds_limit": 3
+      },
+      "annualized_return": null,
+      "sharpe": -3.259797358164116,
+      "sortino": -3.8093673239895756,
+      "spy_buy_hold_return": -0.05317565063617036,
+      "coverage": {
+        "AAPL": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "AMD": {
+          "bars": 4876,
+          "expected": 4878,
+          "fraction": 0.999589995899959
+        },
+        "IWM": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "JPM": {
+          "bars": 4876,
+          "expected": 4878,
+          "fraction": 0.999589995899959
+        },
+        "MSFT": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "NVDA": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "QQQ": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "SPY": {
+          "bars": 4878,
+          "expected": 4878,
+          "fraction": 1.0
+        },
+        "XOM": {
+          "bars": 4876,
+          "expected": 4878,
+          "fraction": 0.999589995899959
+        }
+      },
+      "slippage_bps": 10.0,
+      "spread_bps": 5.0,
+      "fee_per_share": 0.0,
+      "calendar_required": false,
+      "caveats": [
+        "Bar-open quotes/spreads are modeled, not observed executions; no queue/partial-fill or halt simulation",
+        "30-second publication grace defers fills to the following available bar open",
+        "Stops use gap-open/stop adverse fills; both levels touched uses stop-first assumption",
+        "Current-universe survivorship and split-adjusted data biases; dividends excluded",
+        "No profitability or statistical significance inferred from fixtures or small samples",
+        "Historical AI requires contemporaneously archived evidence and matching decisions"
+      ]
+    },
+    "delta": {
+      "entries": -3,
+      "closed_trades": -3,
+      "realized_pnl": 222.08821249999983,
+      "return_pct": 0.8883528500000404,
+      "max_drawdown_pct": -1.2307242523354014
+    }
+  }
+}

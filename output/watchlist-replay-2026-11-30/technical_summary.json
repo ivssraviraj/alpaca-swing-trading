@@ -1,0 +1,2823 @@
+{
+  "status": "COMPLETED",
+  "mode": "technical",
+  "entry_engine": "PRICE_ACTION",
+  "entry_timeframe": "5Min",
+  "support_bounce_require_positive_rs": false,
+  "enabled_setups": [
+    "support_bounce",
+    "breakout",
+    "breakout_retest",
+    "pullback",
+    "trend_continuation",
+    "relative_strength_breakout",
+    "gap_and_go"
+  ],
+  "exit_policy": "STRUCTURE",
+  "scheduled_cadence": true,
+  "symbols": 541,
+  "bars": 223067,
+  "observed_from": "2026-11-30 14:30:00+00:00",
+  "observed_to": "2026-12-04 20:55:00+00:00",
+  "starting_capital": 25000.0,
+  "entries": 1,
+  "closed_trades": 1,
+  "wins": 0,
+  "win_rate": 0.0,
+  "realized_pnl": -228.28096249999967,
+  "unrealized_pnl": -1.2221335055073723e-12,
+  "marked_equity": 24771.7190375,
+  "return_pct": -0.9131238500000083,
+  "avg_winner": null,
+  "avg_loser": -228.28096249999967,
+  "profit_factor": 0.0,
+  "expectancy": -228.28096249999967,
+  "max_drawdown_pct": 0.9131238500000036,
+  "mean_hold_sessions": 1.0,
+  "median_hold_sessions": 1.0,
+  "max_hold_sessions": 15,
+  "open_positions": [],
+  "mean_exposure": 0.011109995142288116,
+  "by_setup": {
+    "support_bounce": {
+      "trades": 1,
+      "pnl": -228.28096249999967,
+      "wins": 0
+    }
+  },
+  "by_regime": {
+    "NEUTRAL": {
+      "trades": 1,
+      "pnl": -228.28096249999967,
+      "wins": 0
+    }
+  },
+  "by_symbol": {
+    "NVDA": {
+      "trades": 1,
+      "pnl": -228.28096249999967,
+      "wins": 0
+    }
+  },
+  "by_sector": {
+    "Information Technology": {
+      "trades": 1,
+      "pnl": -228.28096249999967,
+      "wins": 0
+    }
+  },
+  "exits": {
+    "stop_gap": 1
+  },
+  "funnel": {
+    "technical_candidates": 746,
+    "shortlist_excluded": 145,
+    "queued": 431,
+    "No verified historical earnings coverage for this symbol": 427,
+    "Upcoming earnings calendar unavailable": 1,
+    "Outside entry session": 1,
+    "entries": 1,
+    "expired": 1
+  },
+  "scanner_rejection_counts": {
+    "missing_stale_or_unconfirmed_candles": 8769,
+    "no_matching_setup": 56477,
+    "net_reward_risk_below_minimum": 1073,
+    "stop_distance_exceeds_limit": 27
+  },
+  "setup_plan_rejection_counts": {
+    "5Min:missing_stale_or_unconfirmed_candles": 8769,
+    "support_bounce:net_reward_risk_below_minimum": 662,
+    "breakout:net_reward_risk_below_minimum": 64,
+    "relative_strength_breakout:net_reward_risk_below_minimum": 51,
+    "trend_continuation:stop_distance_exceeds_limit": 58,
+    "pullback:net_reward_risk_below_minimum": 133,
+    "trend_continuation:net_reward_risk_below_minimum": 101,
+    "support_bounce:stop_distance_exceeds_limit": 6,
+    "gap_and_go:net_reward_risk_below_minimum": 28,
+    "breakout_retest:net_reward_risk_below_minimum": 135
+  },
+  "annualized_return": null,
+  "sharpe": null,
+  "sortino": null,
+  "spy_buy_hold_return": -0.004906047147249737,
+  "coverage": {
+    "A": {
+      "bars": 364,
+      "expected": 390,
+      "fraction": 0.9333333333333333
+    },
+    "AAL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "AAOI": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "AAPL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ABBV": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ABNB": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "ABT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ADBE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ADI": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "ADM": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "ADP": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "ADSK": {
+      "bars": 368,
+      "expected": 390,
+      "fraction": 0.9435897435897436
+    },
+    "AEP": {
+      "bars": 341,
+      "expected": 390,
+      "fraction": 0.8743589743589744
+    },
+    "AFRM": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "AGNC": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "AIG": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "AJG": {
+      "bars": 328,
+      "expected": 390,
+      "fraction": 0.841025641025641
+    },
+    "AKAM": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "ALAB": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ALGN": {
+      "bars": 267,
+      "expected": 389,
+      "fraction": 0.6863753213367609
+    },
+    "ALL": {
+      "bars": 348,
+      "expected": 390,
+      "fraction": 0.8923076923076924
+    },
+    "ALNY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "AMAT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "AMD": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "AME": {
+      "bars": 331,
+      "expected": 390,
+      "fraction": 0.8487179487179487
+    },
+    "AMGN": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "AMP": {
+      "bars": 249,
+      "expected": 390,
+      "fraction": 0.6384615384615384
+    },
+    "AMT": {
+      "bars": 354,
+      "expected": 390,
+      "fraction": 0.9076923076923077
+    },
+    "AMZN": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ANET": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "ANF": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "AON": {
+      "bars": 379,
+      "expected": 390,
+      "fraction": 0.9717948717948718
+    },
+    "APA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "APD": {
+      "bars": 346,
+      "expected": 390,
+      "fraction": 0.8871794871794871
+    },
+    "APH": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "APLD": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "APO": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "APP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ARES": {
+      "bars": 315,
+      "expected": 390,
+      "fraction": 0.8076923076923077
+    },
+    "ARMK": {
+      "bars": 373,
+      "expected": 390,
+      "fraction": 0.9564102564102565
+    },
+    "ASTS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ATI": {
+      "bars": 371,
+      "expected": 390,
+      "fraction": 0.9512820512820512
+    },
+    "AVGO": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "AWK": {
+      "bars": 371,
+      "expected": 390,
+      "fraction": 0.9512820512820512
+    },
+    "AXON": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "AXP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "AXTI": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "AZO": {
+      "bars": 356,
+      "expected": 390,
+      "fraction": 0.9128205128205128
+    },
+    "BA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "BAC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "BAX": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "BBIO": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "BBY": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "BDX": {
+      "bars": 345,
+      "expected": 390,
+      "fraction": 0.8846153846153846
+    },
+    "BE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "BIIB": {
+      "bars": 316,
+      "expected": 390,
+      "fraction": 0.8102564102564103
+    },
+    "BILL": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "BJ": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "BKNG": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "BKR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "BLK": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "BMNR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "BMY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "BNY": {
+      "bars": 355,
+      "expected": 390,
+      "fraction": 0.9102564102564102
+    },
+    "BR": {
+      "bars": 315,
+      "expected": 386,
+      "fraction": 0.8160621761658031
+    },
+    "BRK.B": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "BRZE": {
+      "bars": 364,
+      "expected": 390,
+      "fraction": 0.9333333333333333
+    },
+    "BSX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "BURL": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "BX": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "C": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CAG": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "CAH": {
+      "bars": 367,
+      "expected": 389,
+      "fraction": 0.9434447300771208
+    },
+    "CARR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CASY": {
+      "bars": 323,
+      "expected": 390,
+      "fraction": 0.8282051282051283
+    },
+    "CAT": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "CBOE": {
+      "bars": 371,
+      "expected": 390,
+      "fraction": 0.9512820512820512
+    },
+    "CBRE": {
+      "bars": 345,
+      "expected": 390,
+      "fraction": 0.8846153846153846
+    },
+    "CBRS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CCI": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "CCL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CDE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CDNS": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "CDW": {
+      "bars": 342,
+      "expected": 389,
+      "fraction": 0.8791773778920309
+    },
+    "CEG": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "CF": {
+      "bars": 357,
+      "expected": 390,
+      "fraction": 0.9153846153846154
+    },
+    "CFG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CHRW": {
+      "bars": 327,
+      "expected": 389,
+      "fraction": 0.8406169665809768
+    },
+    "CHTR": {
+      "bars": 378,
+      "expected": 390,
+      "fraction": 0.9692307692307692
+    },
+    "CHWY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CHYM": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CI": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "CIEN": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "CIFR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CL": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "CLX": {
+      "bars": 350,
+      "expected": 390,
+      "fraction": 0.8974358974358975
+    },
+    "CMCSA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CME": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "CMG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CMI": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "CMS": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "CNC": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "CNP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "COF": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "COHR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "COIN": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "COMP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "COP": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "COR": {
+      "bars": 369,
+      "expected": 390,
+      "fraction": 0.9461538461538461
+    },
+    "CORZ": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "COST": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "CPAY": {
+      "bars": 321,
+      "expected": 388,
+      "fraction": 0.8273195876288659
+    },
+    "CPNG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CPRT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CRBG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CRCL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CRDO": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CRL": {
+      "bars": 365,
+      "expected": 390,
+      "fraction": 0.9358974358974359
+    },
+    "CRM": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "CRS": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "CRWD": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CRWV": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CSCO": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CSX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CTAS": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "CTSH": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "CTVA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CVNA": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "CVS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "CVX": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "D": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "DAL": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "DASH": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "DBX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "DDOG": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "DE": {
+      "bars": 379,
+      "expected": 390,
+      "fraction": 0.9717948717948718
+    },
+    "DECK": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "DELL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "DG": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "DGX": {
+      "bars": 317,
+      "expected": 390,
+      "fraction": 0.8128205128205128
+    },
+    "DHI": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "DHR": {
+      "bars": 372,
+      "expected": 390,
+      "fraction": 0.9538461538461539
+    },
+    "DIS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "DKNG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "DKS": {
+      "bars": 377,
+      "expected": 390,
+      "fraction": 0.9666666666666667
+    },
+    "DLR": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "DLTR": {
+      "bars": 366,
+      "expected": 390,
+      "fraction": 0.9384615384615385
+    },
+    "DOCN": {
+      "bars": 374,
+      "expected": 390,
+      "fraction": 0.958974358974359
+    },
+    "DOV": {
+      "bars": 283,
+      "expected": 390,
+      "fraction": 0.7256410256410256
+    },
+    "DOW": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "DPZ": {
+      "bars": 333,
+      "expected": 390,
+      "fraction": 0.8538461538461538
+    },
+    "DRI": {
+      "bars": 325,
+      "expected": 390,
+      "fraction": 0.8333333333333334
+    },
+    "DT": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "DUK": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "DVN": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "DXCM": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "EAT": {
+      "bars": 333,
+      "expected": 390,
+      "fraction": 0.8538461538461538
+    },
+    "EBAY": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "ECHO": {
+      "bars": 373,
+      "expected": 390,
+      "fraction": 0.9564102564102565
+    },
+    "ECL": {
+      "bars": 368,
+      "expected": 390,
+      "fraction": 0.9435897435897436
+    },
+    "ED": {
+      "bars": 353,
+      "expected": 390,
+      "fraction": 0.9051282051282051
+    },
+    "EFX": {
+      "bars": 288,
+      "expected": 390,
+      "fraction": 0.7384615384615385
+    },
+    "EL": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "ELAN": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "ELV": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "EME": {
+      "bars": 260,
+      "expected": 390,
+      "fraction": 0.6666666666666666
+    },
+    "EMR": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "ENS": {
+      "bars": 352,
+      "expected": 389,
+      "fraction": 0.9048843187660668
+    },
+    "ENTG": {
+      "bars": 369,
+      "expected": 390,
+      "fraction": 0.9461538461538461
+    },
+    "EOG": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "EPAM": {
+      "bars": 344,
+      "expected": 390,
+      "fraction": 0.882051282051282
+    },
+    "EQIX": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "EQT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ES": {
+      "bars": 366,
+      "expected": 390,
+      "fraction": 0.9384615384615385
+    },
+    "ETR": {
+      "bars": 372,
+      "expected": 390,
+      "fraction": 0.9538461538461539
+    },
+    "ETSY": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "EW": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "EXC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "EXE": {
+      "bars": 378,
+      "expected": 390,
+      "fraction": 0.9692307692307692
+    },
+    "EXPD": {
+      "bars": 331,
+      "expected": 390,
+      "fraction": 0.8487179487179487
+    },
+    "EXPE": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "F": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FANG": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "FAST": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FCX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FDX": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "FE": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "FFIV": {
+      "bars": 354,
+      "expected": 390,
+      "fraction": 0.9076923076923077
+    },
+    "FHN": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "FICO": {
+      "bars": 281,
+      "expected": 390,
+      "fraction": 0.7205128205128205
+    },
+    "FIG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FIS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FISV": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FITB": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FIVE": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "FIX": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "FOXA": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "FPS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "FROG": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "FSLR": {
+      "bars": 360,
+      "expected": 390,
+      "fraction": 0.9230769230769231
+    },
+    "FTAI": {
+      "bars": 353,
+      "expected": 390,
+      "fraction": 0.9051282051282051
+    },
+    "FTNT": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "FWONK": {
+      "bars": 368,
+      "expected": 390,
+      "fraction": 0.9435897435897436
+    },
+    "GAP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GD": {
+      "bars": 373,
+      "expected": 389,
+      "fraction": 0.9588688946015425
+    },
+    "GE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GEHC": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "GEN": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GEV": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GH": {
+      "bars": 345,
+      "expected": 390,
+      "fraction": 0.8846153846153846
+    },
+    "GILD": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "GIS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GKOS": {
+      "bars": 289,
+      "expected": 388,
+      "fraction": 0.7448453608247423
+    },
+    "GLW": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "GM": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GNRC": {
+      "bars": 300,
+      "expected": 390,
+      "fraction": 0.7692307692307693
+    },
+    "GOOG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GOOGL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "GPN": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "GS": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "GWW": {
+      "bars": 349,
+      "expected": 389,
+      "fraction": 0.897172236503856
+    },
+    "HAL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "HAS": {
+      "bars": 368,
+      "expected": 390,
+      "fraction": 0.9435897435897436
+    },
+    "HBAN": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "HCA": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "HD": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "HL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "HLT": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "HON": {
+      "bars": 359,
+      "expected": 390,
+      "fraction": 0.9205128205128205
+    },
+    "HONA": {
+      "bars": 379,
+      "expected": 390,
+      "fraction": 0.9717948717948718
+    },
+    "HOOD": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "HPE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "HPQ": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "HST": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "HSY": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "HUBB": {
+      "bars": 341,
+      "expected": 390,
+      "fraction": 0.8743589743589744
+    },
+    "HUBS": {
+      "bars": 319,
+      "expected": 390,
+      "fraction": 0.8179487179487179
+    },
+    "HUM": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "HUT": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "HWM": {
+      "bars": 367,
+      "expected": 390,
+      "fraction": 0.941025641025641
+    },
+    "IBKR": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "IBM": {
+      "bars": 378,
+      "expected": 390,
+      "fraction": 0.9692307692307692
+    },
+    "ICE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "IDXX": {
+      "bars": 275,
+      "expected": 390,
+      "fraction": 0.7051282051282052
+    },
+    "IFF": {
+      "bars": 362,
+      "expected": 390,
+      "fraction": 0.9282051282051282
+    },
+    "ILMN": {
+      "bars": 346,
+      "expected": 390,
+      "fraction": 0.8871794871794871
+    },
+    "INSM": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "INTC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "INTU": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "INVH": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "IONQ": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "IP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "IQV": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "IR": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "IRM": {
+      "bars": 311,
+      "expected": 390,
+      "fraction": 0.7974358974358975
+    },
+    "ISRG": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "ITT": {
+      "bars": 298,
+      "expected": 390,
+      "fraction": 0.764102564102564
+    },
+    "ITW": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "IVZ": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "IWM": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "JBHT": {
+      "bars": 282,
+      "expected": 390,
+      "fraction": 0.7230769230769231
+    },
+    "JBL": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "JNJ": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "JPM": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "KDP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "KEY": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "KEYS": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "KHC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "KIM": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "KKR": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "KLAC": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "KMB": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "KMI": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "KNX": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "KO": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "KR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "KYMR": {
+      "bars": 362,
+      "expected": 390,
+      "fraction": 0.9282051282051282
+    },
+    "LEN": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "LH": {
+      "bars": 338,
+      "expected": 390,
+      "fraction": 0.8666666666666667
+    },
+    "LHX": {
+      "bars": 262,
+      "expected": 390,
+      "fraction": 0.6717948717948717
+    },
+    "LII": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "LIN": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "LITE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "LLY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "LMT": {
+      "bars": 359,
+      "expected": 390,
+      "fraction": 0.9205128205128205
+    },
+    "LNG": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "LOW": {
+      "bars": 369,
+      "expected": 390,
+      "fraction": 0.9461538461538461
+    },
+    "LPLA": {
+      "bars": 359,
+      "expected": 389,
+      "fraction": 0.922879177377892
+    },
+    "LRCX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "LSCC": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "LUV": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "LVS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "LYFT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "LYV": {
+      "bars": 371,
+      "expected": 389,
+      "fraction": 0.9537275064267352
+    },
+    "M": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MAR": {
+      "bars": 357,
+      "expected": 390,
+      "fraction": 0.9153846153846154
+    },
+    "MCD": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "MCHP": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MCK": {
+      "bars": 329,
+      "expected": 390,
+      "fraction": 0.8435897435897436
+    },
+    "MCO": {
+      "bars": 336,
+      "expected": 390,
+      "fraction": 0.8615384615384616
+    },
+    "MDB": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "MDGL": {
+      "bars": 326,
+      "expected": 388,
+      "fraction": 0.8402061855670103
+    },
+    "MDLN": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MDLZ": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MDT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MET": {
+      "bars": 344,
+      "expected": 390,
+      "fraction": 0.882051282051282
+    },
+    "META": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MKSI": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "MLM": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "MMM": {
+      "bars": 363,
+      "expected": 390,
+      "fraction": 0.9307692307692308
+    },
+    "MNST": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MO": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "MOD": {
+      "bars": 352,
+      "expected": 390,
+      "fraction": 0.9025641025641026
+    },
+    "MOS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MP": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "MPC": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "MPWR": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "MRK": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MRNA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MRSH": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "MRVL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MSCI": {
+      "bars": 323,
+      "expected": 390,
+      "fraction": 0.8282051282051283
+    },
+    "MSFT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "MSI": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "MSTR": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "MTSI": {
+      "bars": 378,
+      "expected": 390,
+      "fraction": 0.9692307692307692
+    },
+    "MTZ": {
+      "bars": 371,
+      "expected": 389,
+      "fraction": 0.9537275064267352
+    },
+    "MU": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NBIX": {
+      "bars": 348,
+      "expected": 390,
+      "fraction": 0.8923076923076924
+    },
+    "NCLH": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NDAQ": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "NEE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NEM": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "NET": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "NFLX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NI": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NKE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NLY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NOC": {
+      "bars": 326,
+      "expected": 389,
+      "fraction": 0.8380462724935732
+    },
+    "NOW": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NRG": {
+      "bars": 362,
+      "expected": 390,
+      "fraction": 0.9282051282051282
+    },
+    "NSC": {
+      "bars": 369,
+      "expected": 390,
+      "fraction": 0.9461538461538461
+    },
+    "NTAP": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "NTRA": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "NTSK": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NUE": {
+      "bars": 373,
+      "expected": 390,
+      "fraction": 0.9564102564102565
+    },
+    "NVDA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "NVR": {
+      "bars": 175,
+      "expected": 389,
+      "fraction": 0.4498714652956298
+    },
+    "NXT": {
+      "bars": 354,
+      "expected": 390,
+      "fraction": 0.9076923076923077
+    },
+    "O": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ODFL": {
+      "bars": 341,
+      "expected": 390,
+      "fraction": 0.8743589743589744
+    },
+    "OKTA": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "ON": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "ONTO": {
+      "bars": 326,
+      "expected": 390,
+      "fraction": 0.8358974358974359
+    },
+    "ORCL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ORLY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "OTIS": {
+      "bars": 374,
+      "expected": 390,
+      "fraction": 0.958974358974359
+    },
+    "OWL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "OXY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "P": {
+      "bars": 376,
+      "expected": 390,
+      "fraction": 0.9641025641025641
+    },
+    "PANW": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "PATH": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "PAYX": {
+      "bars": 339,
+      "expected": 390,
+      "fraction": 0.8692307692307693
+    },
+    "PCAR": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "PCG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "PEP": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "PFE": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "PG": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "PGR": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "PH": {
+      "bars": 324,
+      "expected": 390,
+      "fraction": 0.8307692307692308
+    },
+    "PHM": {
+      "bars": 348,
+      "expected": 390,
+      "fraction": 0.8923076923076924
+    },
+    "PINS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "PLD": {
+      "bars": 368,
+      "expected": 390,
+      "fraction": 0.9435897435897436
+    },
+    "PLTR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "PM": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "PNC": {
+      "bars": 352,
+      "expected": 390,
+      "fraction": 0.9025641025641026
+    },
+    "PPL": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "PR": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "PRAX": {
+      "bars": 350,
+      "expected": 390,
+      "fraction": 0.8974358974358975
+    },
+    "PRMB": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "PRU": {
+      "bars": 350,
+      "expected": 390,
+      "fraction": 0.8974358974358975
+    },
+    "PSA": {
+      "bars": 342,
+      "expected": 390,
+      "fraction": 0.8769230769230769
+    },
+    "PSX": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "PTC": {
+      "bars": 276,
+      "expected": 390,
+      "fraction": 0.7076923076923077
+    },
+    "PWR": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "PYPL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "Q": {
+      "bars": 320,
+      "expected": 390,
+      "fraction": 0.8205128205128205
+    },
+    "QCOM": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "QLYS": {
+      "bars": 278,
+      "expected": 389,
+      "fraction": 0.7146529562982005
+    },
+    "QQQ": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "QXO": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RBLX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RBRK": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RCL": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "RDDT": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "REGN": {
+      "bars": 345,
+      "expected": 390,
+      "fraction": 0.8846153846153846
+    },
+    "RF": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RIOT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RIVN": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RKLB": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RKT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RL": {
+      "bars": 340,
+      "expected": 388,
+      "fraction": 0.8762886597938144
+    },
+    "RMD": {
+      "bars": 308,
+      "expected": 390,
+      "fraction": 0.7897435897435897
+    },
+    "ROK": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "ROL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ROP": {
+      "bars": 339,
+      "expected": 390,
+      "fraction": 0.8692307692307693
+    },
+    "ROST": {
+      "bars": 374,
+      "expected": 390,
+      "fraction": 0.958974358974359
+    },
+    "RPRX": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "RRC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "RRX": {
+      "bars": 336,
+      "expected": 390,
+      "fraction": 0.8615384615384616
+    },
+    "RSG": {
+      "bars": 330,
+      "expected": 390,
+      "fraction": 0.8461538461538461
+    },
+    "RTX": {
+      "bars": 365,
+      "expected": 390,
+      "fraction": 0.9358974358974359
+    },
+    "RVMD": {
+      "bars": 369,
+      "expected": 390,
+      "fraction": 0.9461538461538461
+    },
+    "RVTY": {
+      "bars": 304,
+      "expected": 390,
+      "fraction": 0.7794871794871795
+    },
+    "RXO": {
+      "bars": 373,
+      "expected": 387,
+      "fraction": 0.9638242894056848
+    },
+    "RYTM": {
+      "bars": 327,
+      "expected": 390,
+      "fraction": 0.8384615384615385
+    },
+    "S": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SANM": {
+      "bars": 280,
+      "expected": 389,
+      "fraction": 0.7197943444730077
+    },
+    "SARO": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "SBAC": {
+      "bars": 302,
+      "expected": 390,
+      "fraction": 0.7743589743589744
+    },
+    "SBUX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SCCO": {
+      "bars": 346,
+      "expected": 390,
+      "fraction": 0.8871794871794871
+    },
+    "SCHW": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SCI": {
+      "bars": 371,
+      "expected": 390,
+      "fraction": 0.9512820512820512
+    },
+    "SEI": {
+      "bars": 376,
+      "expected": 390,
+      "fraction": 0.9641025641025641
+    },
+    "SGI": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "SHW": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "SITM": {
+      "bars": 336,
+      "expected": 390,
+      "fraction": 0.8615384615384616
+    },
+    "SMCI": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SMTC": {
+      "bars": 372,
+      "expected": 390,
+      "fraction": 0.9538461538461539
+    },
+    "SN": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "SNAP": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "SNDK": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SNOW": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SNPS": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "SO": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SOFI": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SPCX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SPG": {
+      "bars": 325,
+      "expected": 390,
+      "fraction": 0.8333333333333334
+    },
+    "SPGI": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "SPY": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "SRE": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "STE": {
+      "bars": 277,
+      "expected": 389,
+      "fraction": 0.712082262210797
+    },
+    "STRL": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "STT": {
+      "bars": 308,
+      "expected": 390,
+      "fraction": 0.7897435897435897
+    },
+    "STZ": {
+      "bars": 346,
+      "expected": 389,
+      "fraction": 0.8894601542416453
+    },
+    "SUNB": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "SWK": {
+      "bars": 340,
+      "expected": 390,
+      "fraction": 0.8717948717948718
+    },
+    "SWKS": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "SYF": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "SYK": {
+      "bars": 383,
+      "expected": 390,
+      "fraction": 0.982051282051282
+    },
+    "SYNA": {
+      "bars": 336,
+      "expected": 390,
+      "fraction": 0.8615384615384616
+    },
+    "SYY": {
+      "bars": 367,
+      "expected": 390,
+      "fraction": 0.941025641025641
+    },
+    "T": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "TDG": {
+      "bars": 363,
+      "expected": 390,
+      "fraction": 0.9307692307692308
+    },
+    "TEM": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "TER": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "TFC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "TGT": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "THC": {
+      "bars": 340,
+      "expected": 390,
+      "fraction": 0.8717948717948718
+    },
+    "TJX": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "TKO": {
+      "bars": 341,
+      "expected": 390,
+      "fraction": 0.8743589743589744
+    },
+    "TLN": {
+      "bars": 363,
+      "expected": 390,
+      "fraction": 0.9307692307692308
+    },
+    "TMO": {
+      "bars": 385,
+      "expected": 390,
+      "fraction": 0.9871794871794872
+    },
+    "TMUS": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    },
+    "TOST": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "TPR": {
+      "bars": 375,
+      "expected": 390,
+      "fraction": 0.9615384615384616
+    },
+    "TRGP": {
+      "bars": 379,
+      "expected": 390,
+      "fraction": 0.9717948717948718
+    },
+    "TROW": {
+      "bars": 347,
+      "expected": 390,
+      "fraction": 0.8897435897435897
+    },
+    "TRV": {
+      "bars": 377,
+      "expected": 390,
+      "fraction": 0.9666666666666667
+    },
+    "TSCO": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "TSLA": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "TTD": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "TTMI": {
+      "bars": 376,
+      "expected": 390,
+      "fraction": 0.9641025641025641
+    },
+    "TTWO": {
+      "bars": 372,
+      "expected": 390,
+      "fraction": 0.9538461538461539
+    },
+    "TWLO": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "TWST": {
+      "bars": 334,
+      "expected": 390,
+      "fraction": 0.8564102564102564
+    },
+    "TXN": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "TXRH": {
+      "bars": 319,
+      "expected": 389,
+      "fraction": 0.8200514138817481
+    },
+    "TYL": {
+      "bars": 330,
+      "expected": 390,
+      "fraction": 0.8461538461538461
+    },
+    "U": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "UAL": {
+      "bars": 373,
+      "expected": 390,
+      "fraction": 0.9564102564102565
+    },
+    "UBER": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "ULTA": {
+      "bars": 355,
+      "expected": 390,
+      "fraction": 0.9102564102564102
+    },
+    "UNH": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "UNP": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "UPS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "URI": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "USB": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "USFD": {
+      "bars": 353,
+      "expected": 390,
+      "fraction": 0.9051282051282051
+    },
+    "UTHR": {
+      "bars": 327,
+      "expected": 390,
+      "fraction": 0.8384615384615385
+    },
+    "V": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "VEEV": {
+      "bars": 388,
+      "expected": 390,
+      "fraction": 0.9948717948717949
+    },
+    "VFC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "VG": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "VIAV": {
+      "bars": 387,
+      "expected": 390,
+      "fraction": 0.9923076923076923
+    },
+    "VICI": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "VIK": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "VLO": {
+      "bars": 382,
+      "expected": 390,
+      "fraction": 0.9794871794871794
+    },
+    "VLTO": {
+      "bars": 331,
+      "expected": 390,
+      "fraction": 0.8487179487179487
+    },
+    "VMC": {
+      "bars": 324,
+      "expected": 390,
+      "fraction": 0.8307692307692308
+    },
+    "VMRK": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "VRNS": {
+      "bars": 371,
+      "expected": 390,
+      "fraction": 0.9512820512820512
+    },
+    "VRSK": {
+      "bars": 305,
+      "expected": 390,
+      "fraction": 0.782051282051282
+    },
+    "VRSN": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "VRT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "VRTX": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "VST": {
+      "bars": 379,
+      "expected": 390,
+      "fraction": 0.9717948717948718
+    },
+    "VTR": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "VTRS": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "VZ": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "W": {
+      "bars": 379,
+      "expected": 390,
+      "fraction": 0.9717948717948718
+    },
+    "WAB": {
+      "bars": 366,
+      "expected": 390,
+      "fraction": 0.9384615384615385
+    },
+    "WAT": {
+      "bars": 381,
+      "expected": 390,
+      "fraction": 0.9769230769230769
+    },
+    "WCC": {
+      "bars": 359,
+      "expected": 390,
+      "fraction": 0.9205128205128205
+    },
+    "WDAY": {
+      "bars": 365,
+      "expected": 390,
+      "fraction": 0.9358974358974359
+    },
+    "WDC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "WEC": {
+      "bars": 366,
+      "expected": 390,
+      "fraction": 0.9384615384615385
+    },
+    "WELL": {
+      "bars": 372,
+      "expected": 390,
+      "fraction": 0.9538461538461539
+    },
+    "WFC": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "WM": {
+      "bars": 370,
+      "expected": 390,
+      "fraction": 0.9487179487179487
+    },
+    "WMB": {
+      "bars": 389,
+      "expected": 390,
+      "fraction": 0.9974358974358974
+    },
+    "WMT": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "WSM": {
+      "bars": 354,
+      "expected": 390,
+      "fraction": 0.9076923076923077
+    },
+    "WSO": {
+      "bars": 361,
+      "expected": 390,
+      "fraction": 0.9256410256410257
+    },
+    "WST": {
+      "bars": 374,
+      "expected": 390,
+      "fraction": 0.958974358974359
+    },
+    "WULF": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "WWD": {
+      "bars": 364,
+      "expected": 389,
+      "fraction": 0.9357326478149101
+    },
+    "XEL": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "XOM": {
+      "bars": 390,
+      "expected": 390,
+      "fraction": 1.0
+    },
+    "XPO": {
+      "bars": 318,
+      "expected": 390,
+      "fraction": 0.8153846153846154
+    },
+    "XYL": {
+      "bars": 384,
+      "expected": 390,
+      "fraction": 0.9846153846153847
+    },
+    "XYZ": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "YUM": {
+      "bars": 354,
+      "expected": 389,
+      "fraction": 0.910025706940874
+    },
+    "ZBH": {
+      "bars": 367,
+      "expected": 390,
+      "fraction": 0.941025641025641
+    },
+    "ZBRA": {
+      "bars": 259,
+      "expected": 390,
+      "fraction": 0.6641025641025641
+    },
+    "ZM": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "ZS": {
+      "bars": 380,
+      "expected": 390,
+      "fraction": 0.9743589743589743
+    },
+    "ZTS": {
+      "bars": 386,
+      "expected": 390,
+      "fraction": 0.9897435897435898
+    }
+  },
+  "slippage_bps": 10.0,
+  "spread_bps": 5.0,
+  "fee_per_share": 0.0,
+  "calendar_required": true,
+  "caveats": [
+    "Bar-open quotes/spreads are modeled, not observed executions; no queue/partial-fill or halt simulation",
+    "30-second publication grace defers fills to the following available bar open",
+    "Stops use gap-open/stop adverse fills; both levels touched uses stop-first assumption",
+    "Current-universe survivorship and split-adjusted data biases; dividends excluded",
+    "No profitability or statistical significance inferred from fixtures or small samples",
+    "Historical AI requires contemporaneously archived evidence and matching decisions"
+  ]
+}

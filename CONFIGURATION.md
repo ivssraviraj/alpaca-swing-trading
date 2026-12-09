@@ -52,7 +52,8 @@ Malformed typed values and unsafe endpoints fail closed. Run `python -m trading_
 | `REQUEST_INTERVAL_SECONDS` | `0.35` | Minimum interval per provider client; calls are sequential. |
 | `REQUEST_TIMEOUT_SECONDS` | `15` | Bounded provider request timeout. |
 | `AI_REQUEST_TIMEOUT_SECONDS` | `45` | Bounded candidate AI review request timeout. |
-| `DATA_FEED` | `"iex"` | iex or sip; no silent fallback. |
+| `DATA_FEED` | `"iex"` | Intraday bars and latest quotes. Real-time SIP requires the paid plan. |
+| `DAILY_DATA_FEED` | `"sip"` | Completed daily bars for liquidity and daily price context. Historical SIP works on Basic. Set to `iex` to reproduce the previous all-IEX setup. |
 | `IEX_EXECUTION_ACK` | `""` | IEX execution requires I_ACCEPT_IEX_LIMITATIONS. |
 | `SHORTLIST_SIZE` | `5` | Maximum distinct symbols receiving candidate AI review; minimum configurable 5. |
 | `MAX_ENTRIES_PER_SCAN` | `3` | Maximum executed entries, never above 3. |
@@ -64,6 +65,7 @@ Malformed typed values and unsafe endpoints fail closed. Run `python -m trading_
 | `MACRO_CALENDAR_ENABLED` | `false` | Optional Finnhub economic-calendar entitlement; strict timestamp checks. |
 | `ENTRY_ENGINE` | `"PRICE_ACTION"` | PRICE_ACTION or the preserved LEGACY comparison scanner. |
 | `ENTRY_TIMEFRAME` | `"5Min"` | Default confirmation: 5Min, 15Min, 1Hour, 1Hour+15Min, or 1Day. |
+| `SUPPORT_BOUNCE_REQUIRE_POSITIVE_RS` | `false` | Optional support-bounce gate. The stock must outperform SPY over 20 completed sessions and have sufficient aligned history. |
 | `SETUP_TIMEFRAMES` | `{}` | JSON mapping from enabled setup names to confirmation overrides. |
 | `ENABLED_SETUPS` | `["support_bounce", "breakout", "breakout_retest", "pullback", "trend_continuation", "relative_strength_breakout", "gap_and_go"]` | JSON array of independently evaluated price-action setup names. |
 | `EXIT_POLICY` | `"STRUCTURE"` | STRUCTURE, VOLATILITY, or FIXED initial bracket construction. |

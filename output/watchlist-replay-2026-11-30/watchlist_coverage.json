@@ -1,0 +1,16 @@
+{
+  "watchlist_requested": 538,
+  "symbols_with_scoped_earnings_archive": [
+    "AAPL",
+    "AMD",
+    "JPM",
+    "MSFT",
+    "NVDA",
+    "XOM"
+  ],
+  "watchlist_with_daily_bars": 538,
+  "watchlist_with_intraday_bars": 538,
+  "watchlist_with_both": 538,
+  "missing_daily": [],
+  "missing_intraday": []
+}

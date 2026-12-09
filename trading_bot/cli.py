@@ -68,7 +68,22 @@ def _main(argv=None):
     parser.add_argument(
         "--compare", action="store_true", help="Compare technical/event/AI and cost sensitivity"
     )
+    parser.add_argument(
+        "--compare-support-bounce-rs",
+        action="store_true",
+        help="Replay with and without positive relative strength for support bounces",
+    )
     args = parser.parse_args(argv)
+    if args.compare_support_bounce_rs and (
+        args.mode != "replay"
+        or args.strategy != "technical"
+        or args.compare
+        or args.price_action_matrix
+    ):
+        parser.error(
+            "--compare-support-bounce-rs requires a technical replay without other comparisons"
+        )
+
     if args.mode == "test":
         configure(Settings.model_construct(), args.mode)
         return subprocess.call([sys.executable, "-m", "pytest"])
@@ -83,7 +98,12 @@ def _main(argv=None):
     def run_replay(intra, daily, cfg, archive):
         import pandas as pd
 
-        from .research import compare, price_action_matrix, replay
+        from .research import compare, compare_support_bounce_rs, price_action_matrix, replay
+
+        if args.compare_support_bounce_rs:
+            return compare_support_bounce_rs(
+                intra, daily, cfg, archive, scheduled=not args.every_bar
+            )
 
         if args.price_action_matrix:
             boundaries = [pd.Timestamp(d, tz="America/New_York") for d in args.boundaries or ()]
@@ -123,6 +143,7 @@ def _main(argv=None):
                         "paper_orders_enabled": cfg.paper_orders_enabled,
                         "ai_enabled": cfg.ai_enabled,
                         "feed": cfg.data_feed,
+                        "daily_feed": cfg.daily_data_feed,
                         "universe_size": cfg.universe_size,
                     }
                 )
@@ -188,6 +209,7 @@ def _main(argv=None):
                     {
                         "mode": args.mode,
                         "feed": cfg.data_feed,
+                        "daily_feed": cfg.daily_data_feed,
                         "universe_mode": "verified_stocks",
                         "universe_size": cfg.universe_size,
                         "ai_enabled": cfg.ai_enabled,
@@ -201,6 +223,9 @@ def _main(argv=None):
                     frames = data.bars(["SPY"], now - timedelta(days=7), now)
                     if not frames or frames["SPY"].empty:
                         raise ValueError("No market data returned for configured feed")
+                    daily = data.bars(["SPY"], now - timedelta(days=7), now, daily=True)
+                    if not daily or daily["SPY"].empty:
+                        raise ValueError("No market data returned for configured daily feed")
                     emit(
                         "alpaca_connectivity_passed",
                         "INFO",
@@ -209,6 +234,8 @@ def _main(argv=None):
                         market_open=clock.is_open,
                         bars=len(frames["SPY"]),
                         feed=cfg.data_feed,
+                        daily_feed=cfg.daily_data_feed,
+                        daily_bars=len(daily["SPY"]),
                     )
                     print(
                         json.dumps(
@@ -218,6 +245,8 @@ def _main(argv=None):
                                 "account_status": str(account.status),
                                 "market_open": clock.is_open,
                                 "feed_verified": cfg.data_feed,
+                                "daily_feed_verified": cfg.daily_data_feed,
+                                "daily_bars": len(daily["SPY"]),
                                 "bars": len(frames["SPY"]),
                             }
                         )

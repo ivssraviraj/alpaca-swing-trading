@@ -176,6 +176,18 @@ class MarketData:
                     symbol: session_candles(frame, end, minutes) for symbol, frame in base.items()
                 }
             daily = timeframe == "1Day"
+        feed = self.cfg.daily_data_feed if daily else self.cfg.data_feed
+        request_end = end
+        if daily:
+            # Exclude the in-progress session and keep historical SIP queries
+            # outside Alpaca's 15-minute entitlement window even near midnight.
+            session_start = pd.Timestamp(end).tz_convert("America/New_York").normalize()
+            request_end = min(
+                session_start.to_pydatetime() - timedelta(seconds=1),
+                end - timedelta(minutes=16) if feed == "sip" else end,
+            )
+            if start > request_end:
+                return {}
         result, missing = {}, []
         for batch_number, batch in enumerate(batches(symbols, self.cfg.batch_size), 1):
             emit(
@@ -183,17 +195,17 @@ class MarketData:
                 batch=batch_number,
                 symbols=batch,
                 start=start,
-                end=end,
+                end=request_end,
                 timeframe="1Day" if daily else "5Min",
-                feed=self.cfg.data_feed,
+                feed=feed,
             )
             request = StockBarsRequest(
                 symbol_or_symbols=batch,
                 timeframe=TimeFrame.Day if daily else TimeFrame(5, TimeFrameUnit.Minute),
                 start=start,
-                end=end,
+                end=request_end,
                 adjustment=Adjustment.SPLIT,
-                feed=DataFeed(self.cfg.data_feed),
+                feed=DataFeed(feed),
             )  # No total limit: SDK walks all pages.
             try:
                 raw = read_call(self.client.get_stock_bars, request).df
@@ -236,6 +248,7 @@ class MarketData:
                         "symbols": batch,
                         "batch": batch_number,
                         "timeframe": "1Day" if daily else "5Min",
+                        "feed": feed,
                         **error_details(exc),
                     },
                 )
@@ -245,7 +258,7 @@ class MarketData:
                 "requested": len(set(symbols)),
                 "returned": len(result),
                 "missing": sorted(set(missing)),
-                "feed": self.cfg.data_feed,
+                "feed": feed,
                 "daily": daily,
             },
         )
@@ -254,7 +267,8 @@ class MarketData:
     @traced("market_data.daily")
     def daily(self, symbols, now):
         # A daily cache is reusable only within the same NY date and feed.
-        scope = "daily:" + self.cfg.data_feed
+        feed = self.cfg.daily_data_feed
+        scope = "daily:" + feed
         session_date = pd.Timestamp(now).tz_convert("America/New_York").date().isoformat()
         cached = self.store.get_bars(scope, session_date, symbols)
         missing = [s for s in symbols if s not in cached]
@@ -263,7 +277,7 @@ class MarketData:
             requested=len(symbols),
             hits=len(symbols) - len(missing),
             misses=len(missing),
-            feed=self.cfg.data_feed,
+            feed=feed,
             as_of=now,
         )
         if missing:

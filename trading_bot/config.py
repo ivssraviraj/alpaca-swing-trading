@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = Field(15, gt=0, le=60)
     ai_request_timeout_seconds: float = Field(45, gt=0, le=60)
     data_feed: Literal["iex", "sip"] = "iex"
+    daily_data_feed: Literal["iex", "sip"] = "sip"
     iex_execution_ack: str = ""
     shortlist_size: int = Field(5, ge=5, le=20)
     max_entries_per_scan: int = Field(3, ge=1, le=3)
@@ -80,6 +81,7 @@ class Settings(BaseSettings):
     macro_calendar_enabled: bool = False
     entry_engine: Literal["PRICE_ACTION", "LEGACY"] = "PRICE_ACTION"
     entry_timeframe: Timeframe = "5Min"
+    support_bounce_require_positive_rs: bool = False
     setup_timeframes: dict[Setup, Timeframe] = Field(default_factory=dict)
     enabled_setups: tuple[Setup, ...] = (
         "support_bounce",
