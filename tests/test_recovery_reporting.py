@@ -7,6 +7,7 @@ import requests
 from trading_bot.execution import Broker
 from trading_bot.reporting import (
     CANDIDATE_HEADER,
+    CANDIDATE_PLAN_HEADER,
     CANDIDATE_TAB,
     SHEET_HEADER,
     SHEET_TITLE,
@@ -173,6 +174,7 @@ def test_daily_candidates_upsert_by_session_and_symbol(tmp_path):
     signal = candidate(e.cfg)
     book, tab = Mock(), Mock()
     book.worksheet.return_value = tab
+    tab.col_count = len(CANDIDATE_HEADER)
     tab.get_all_values.return_value = [CANDIDATE_HEADER]
     report_at = NOW + timedelta(minutes=16)
     with e.store.writer():
@@ -197,7 +199,23 @@ def test_daily_candidates_upsert_by_session_and_symbol(tmp_path):
         )
         result = e.reporter.sync_scan_candidates(report_at, book=book)
         assert result == {"status": "SUCCESS", "session_date": "2026-11-10", "symbols": 2}
-        row = ["2026-11-10:AAPL", "2026-11-10", "AAPL", signal.setup, 1, 0, "Spread too wide"]
+        row = [
+            "2026-11-10:AAPL",
+            "2026-11-10",
+            "AAPL",
+            signal.setup,
+            1,
+            0,
+            "Spread too wide",
+            signal.entry_low,
+            signal.entry_high,
+            signal.stop,
+            signal.target,
+            signal.signal_at.isoformat(),
+        ]
+        tab.update.assert_called_once_with(
+            range_name="H1:L1", values=[CANDIDATE_PLAN_HEADER], value_input_option="RAW"
+        )
         match = [
             "2026-11-10:MSFT",
             "2026-11-10",
@@ -206,10 +224,11 @@ def test_daily_candidates_upsert_by_session_and_symbol(tmp_path):
             0,
             0,
             "net_reward_risk_below_minimum",
+            *([""] * len(CANDIDATE_PLAN_HEADER)),
         ]
         tab.append_rows.assert_called_once_with([row, match], value_input_option="RAW")
         tab.get_all_values.return_value = [
-            CANDIDATE_HEADER,
+            CANDIDATE_HEADER + CANDIDATE_PLAN_HEADER,
             list(map(str, row)),
             list(map(str, match)),
         ]
@@ -219,7 +238,7 @@ def test_daily_candidates_upsert_by_session_and_symbol(tmp_path):
         e.reporter.sync_scan_candidates(report_at, book=book)
         row[5] = 1
         tab.batch_update.assert_called_once_with(
-            [{"range": "A2:G2", "values": [row]}], value_input_option="RAW"
+            [{"range": "A2:L2", "values": [row]}], value_input_option="RAW"
         )
         assert tab.append_rows.call_count == 1
     assert all(call.args == (CANDIDATE_TAB,) for call in book.worksheet.call_args_list)

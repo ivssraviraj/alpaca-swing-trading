@@ -37,6 +37,13 @@ CANDIDATE_HEADER = [
     "risk_approved_signals",
     "rejection_reasons",
 ]
+CANDIDATE_PLAN_HEADER = [
+    "planned_entry_low",
+    "planned_entry_high",
+    "planned_stop",
+    "planned_target",
+    "plan_signal_at_utc",
+]
 
 
 class Reporter:
@@ -170,7 +177,7 @@ class Reporter:
         candidates = defaultdict(dict)
         for event in self.store.events("signal", **window):
             candidate = Candidate.model_validate(event["payload"])
-            candidates[candidate.symbol][candidate.signal_id] = candidate.setup
+            candidates[candidate.symbol][candidate.signal_id] = candidate
 
         pattern_setups, plan_rejections = defaultdict(set), defaultdict(set)
         for event in self.store.events("candidate_setup_matched", **window):
@@ -187,7 +194,10 @@ class Reporter:
         rows = []
         for symbol in sorted(candidates.keys() | pattern_setups.keys()):
             signals = candidates[symbol]
-            setups = set(signals.values()) | pattern_setups[symbol]
+            setups = {c.setup for c in signals.values()} | pattern_setups[symbol]
+            plan = max(
+                signals.values(), key=lambda c: (c.signal_at, c.score, c.signal_id), default=None
+            )
             reasons = plan_rejections[symbol] | {
                 reason for key in signals for reason in rejections[key]
             }
@@ -200,6 +210,17 @@ class Reporter:
                     len(signals),
                     len(signals.keys() & approvals),
                     " | ".join(sorted(reasons)),
+                    *(
+                        [
+                            plan.entry_low,
+                            plan.entry_high,
+                            plan.stop,
+                            plan.target,
+                            plan.signal_at.astimezone(timezone.utc).isoformat(),
+                        ]
+                        if plan
+                        else [""] * len(CANDIDATE_PLAN_HEADER)
+                    ),
                 ]
             )
         if rows:
@@ -214,11 +235,21 @@ class Reporter:
         try:
             tab = book.worksheet(CANDIDATE_TAB)
         except gspread.WorksheetNotFound:
-            tab = book.add_worksheet(title=CANDIDATE_TAB, rows=1000, cols=len(CANDIDATE_HEADER))
+            tab = book.add_worksheet(
+                title=CANDIDATE_TAB, rows=1000, cols=len(CANDIDATE_HEADER + CANDIDATE_PLAN_HEADER)
+            )
         values = tab.get_all_values()
-        if not values:
-            tab.append_row(CANDIDATE_HEADER, value_input_option="RAW")
-        elif values[0] != CANDIDATE_HEADER:
+        header = CANDIDATE_HEADER + CANDIDATE_PLAN_HEADER
+        if not values or values[0] == CANDIDATE_HEADER:
+            if tab.col_count < len(header):
+                tab.add_cols(len(header) - tab.col_count)
+            if not values:
+                tab.append_row(header, value_input_option="RAW")
+            else:
+                tab.update(
+                    range_name="H1:L1", values=[CANDIDATE_PLAN_HEADER], value_input_option="RAW"
+                )
+        elif values[0] != header:
             raise ValueError("Daily candidates sheet schema mismatch")
 
         existing = {}
@@ -234,7 +265,7 @@ class Reporter:
                 continue
             index, cells = existing[row[0]]
             if list(map(str, row)) != (cells + [""] * len(row))[: len(row)]:
-                updates.append({"range": f"A{index}:G{index}", "values": [row]})
+                updates.append({"range": f"A{index}:L{index}", "values": [row]})
         if updates:
             tab.batch_update(updates, value_input_option="RAW")
         if additions:

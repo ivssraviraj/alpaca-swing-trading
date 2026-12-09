@@ -40,10 +40,14 @@ export function expectedSlots(target, from, through) {
     const extended = target !== 'probe' && date >= '2026-12-07';
     const start = extended ? open - 13.5 * hour : open;
     const end = extended ? open + (close - open < 6.5 * hour ? 7.5 : 10.5) * hour : close;
-    for (let due = start + 3 * MINUTE; due < end; due += 15 * MINUTE) {
+    const fasterRegular = target !== 'probe' && date >= '2026-12-09';
+    for (let due = start + 3 * MINUTE; due < end;) {
+      const regular = fasterRegular && due >= open && due < close;
+      const deadline = Math.min(due + (regular ? 2 * MINUTE : WINDOW), regular ? close : end);
       if (due >= from && due <= through) result.push({
-        slot_key: key(target, due), target, due, deadline: Math.min(due + WINDOW, end),
+        slot_key: key(target, due), target, due, deadline,
       });
+      due += (regular ? 5 : 15) * MINUTE;
     }
   }
   return result;

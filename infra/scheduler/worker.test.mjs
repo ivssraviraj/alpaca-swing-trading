@@ -53,7 +53,7 @@ test('NYSE holidays, early close, DST and actual month counts', () => {
   assert.equal(new Date(slots('2026-03-09')[0].due).toISOString(), '2026-03-09T13:33:00.000Z');
   assert.equal(new Date(slots('2026-11-02')[0].due).toISOString(), '2026-11-02T14:33:00.000Z');
   assert.equal(expectedSlots('observe', time('2026-11-01'), time('2026-12-01') - 1).length, 508);
-  assert.equal(expectedSlots('observe', time('2026-12-01'), time('2027-01-01') - 1).length, 1816);
+  assert.equal(expectedSlots('observe', time('2026-12-01'), time('2027-01-01') - 1).length, 2624);
   assert.throws(() => slots('2028-01-03'), /calendar/);
 });
 
@@ -61,7 +61,7 @@ test('extended checks span the next trade date and respect shutdowns', () => {
   assert.equal(expectedSlots('observe', time('2026-12-07T01:00:00Z'), time('2026-12-08T01:00:00Z') - 1).length, 96);
   assert.equal(slots('2026-12-12').length, 4); // Friday 7 p.m. ET hour.
   assert.equal(slots('2026-12-25').length, 0);
-  assert.equal(slots('2026-12-24').length, 88); // Includes the previous trade date's last hour.
+  assert.equal(slots('2026-12-24').length, 116); // Includes the previous trade date's last hour.
   assert.equal(new Date(slots('2027-03-15')[0].due).toISOString(), '2027-03-15T00:03:00.000Z');
 });
 
@@ -202,4 +202,14 @@ test('paper execution dispatches explicitly and records its own receipt', async 
   }), env);
   assert.equal(response.status, 200);
   assert.equal(classification(db.prepare('SELECT * FROM slots').get(), now), 'ENGINE_COMPLETED');
+});
+
+test('regular slots cover every completed five-minute candle while extended cadence stays unchanged', () => {
+  const first = time('2026-12-09T14:33:00Z');
+  const result = expectedSlots('paper-execute', first, time('2026-12-09T21:20:00Z'));
+  assert.deepEqual(result.slice(0, 3).map(slot => (slot.due - first) / 60_000), [0, 5, 10]);
+  assert.equal(result[0].deadline - first, 120_000);
+  assert.equal(result.filter(slot => slot.due < time('2026-12-09T21:00:00Z')).length, 78);
+  assert.deepEqual(result.slice(-2).map(slot => new Date(slot.due).toISOString()),
+    ['2026-12-09T21:03:00.000Z', '2026-12-09T21:18:00.000Z']);
 });

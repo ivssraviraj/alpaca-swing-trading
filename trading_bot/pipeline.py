@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 from .ai import validate_research
-from .calendar import entry_session, held_sessions
+from .calendar import held_sessions, session_bounds
 from .diagnostics import emit, error_details, run_id, traced
 from .evidence import NEWS_OPTIONAL_ETFS, news_events
 from .models import fingerprint
@@ -80,10 +80,12 @@ class Pipeline:
             if watched:
                 capture_markouts(self.store, self.data.daily(watched, now), now)
             return self.reporter.weekly(now)
+        bounds = session_bounds(now) if mode == "paper-execute" else None
         if mode == "paper-execute" and (
             not portfolio.safe
             or self.cfg.kill_switch
-            or not entry_session(now, self.cfg.entry_close_buffer_minutes)
+            or bounds is None
+            or not bounds[0] <= now < bounds[1]
         ):
             self.store.audit(
                 "entry_freeze",

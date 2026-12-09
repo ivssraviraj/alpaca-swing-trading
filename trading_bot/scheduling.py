@@ -87,11 +87,12 @@ def scheduled_request(mode, environ, now):
     bounds = scan_window(due)
     if not bounds:
         raise ValueError("Scheduled slot is not an exchange session")
-    opened, closed, _ = bounds
+    opened, closed, feed = bounds
+    fast = feed is None and due.astimezone(ZoneInfo(NY)).date().isoformat() >= "2026-12-09"
     offset = (due - opened - timedelta(minutes=3)).total_seconds()
-    if offset < 0 or offset % 900 or due >= closed:
+    if offset < 0 or offset % (300 if fast else 900) or due >= closed:
         raise ValueError("Scheduled slot is not on the session cadence")
-    deadline = min(due + timedelta(seconds=START_WINDOW_SECONDS), closed)
+    deadline = min(due + timedelta(seconds=120 if fast else START_WINDOW_SECONDS), closed)
     if not due <= now < deadline:
         raise ValueError("Scheduled slot is stale or future dated")
     canonical = due.isoformat(timespec="seconds")

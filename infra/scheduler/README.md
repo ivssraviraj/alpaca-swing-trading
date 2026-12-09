@@ -143,8 +143,10 @@ gh workflow disable scheduler-minimal-probe.yml --repo ivssraviraj/alpaca-swing-
 
 From the Dec 7, 2026 trade date, slots run every 15 minutes at **:03, :18, :33, :48**
 from 8 p.m. ET on the evening preceding a NYSE trading day through its 8 p.m. close.
-On NYSE half-days the daytime block ends at 5 p.m. ET. Regular-hours slots run the
-swing scanner. Extended-hours slots check held positions only. The engine checks
+On NYSE half-days the daytime block ends at 5 p.m. ET. Starting Dec 9, the
+external scheduler runs the regular-session scanner every five minutes, three
+minutes after each candle boundary, with a two-minute engine admission window.
+Extended-hours slots retain the 15-minute cadence and check held positions only. The engine checks
 SIP or BOATS quotes and uses delayed historical bars for visibility when fresh
 quotes are unavailable. Observe slots record exit signals. Paper execution slots
 can submit an extended-hours sell limit for a bot-owned position with a fresh

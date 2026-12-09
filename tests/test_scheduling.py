@@ -243,3 +243,12 @@ def test_cli_does_not_start_pipeline_if_monitoring_consumes_remaining_window(tmp
         assert rows[0]["payload"]["engine_status"] == "STALE_SLOT"
     finally:
         store.close()
+
+
+def test_external_five_minute_regular_slot_has_bounded_deadline():
+    due = "2026-12-09T14:38:00Z"
+    slot, status = scheduled_request("observe", external(due), instant("2026-12-09T14:39:00Z"))
+    assert status is None
+    assert slot.deadline == instant("2026-12-09T14:40:00Z")
+    with pytest.raises(ValueError, match="stale"):
+        scheduled_request("observe", external(due), instant("2026-12-09T14:40:00Z"))
