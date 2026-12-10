@@ -303,3 +303,25 @@ def test_pending_protection_is_not_canceled_and_canceled_recovery_can_retry(tmp_
     assert len(e.trading.submissions) == 3
     assert e.trading.submissions[-1].client_order_id != recovery.client_order_id
     assert e.trading.submissions[-1].qty == float(entry.filled_qty)
+
+
+def test_held_oco_stop_requires_matching_active_parent_and_full_coverage(tmp_path):
+    e = filled_env(tmp_path)
+    entry = e.trading.roots[0]
+    for leg in entry.legs:
+        leg.status = "canceled"
+    with e.store.writer():
+        assert e.broker.manage(NOW).safe
+        target = e.trading.roots[-1]
+        target.order_class = "oco"
+        target.status = "accepted"
+        stop = target.legs[0]
+        stop.status = "held"
+        assert e.broker.reconcile(NOW).safe
+
+        expected_qty = stop.qty
+        stop.qty = str(float(expected_qty) - 1)
+        assert not e.broker.reconcile(NOW).safe
+        stop.qty = expected_qty
+        target.status = "canceled"
+        assert not e.broker.reconcile(NOW).safe

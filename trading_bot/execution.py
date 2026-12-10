@@ -181,13 +181,41 @@ class Broker:
             quantities[pos.symbol] = qty
             exposure += qty * max(float(pos.current_price), float(pos.avg_entry_price))
             sectors[c.sector] = sectors.get(c.sector, 0) + 1
+            # Alpaca keeps the stop leg of an OCO held while it waits for its trigger.
+            # Require the matching owned take-profit parent and the planned prices.
+            held_stops = {
+                str(leg.id)
+                for target in owned
+                if target.symbol == pos.symbol
+                and text(target.side) == "sell"
+                and text(target.type) == "limit"
+                and text(getattr(target, "order_class", "")) == "oco"
+                and text(target.status) in PROTECTIVE
+                and target.limit_price is not None
+                and float(target.limit_price) == c.target
+                for leg in (target.legs or [])
+                if str(leg.id) in owned_ids
+                and leg.symbol == pos.symbol
+                and text(leg.side) == "sell"
+                and text(leg.type) in {"stop", "stop_limit"}
+                and leg.stop_price is not None
+                and float(leg.stop_price) == c.stop
+                and abs(
+                    (float(leg.qty) - float(leg.filled_qty or 0))
+                    - (float(target.qty) - float(target.filled_qty or 0))
+                )
+                <= 1e-6
+            }
             stops = [
                 o
                 for o in owned
                 if o.symbol == pos.symbol
                 and text(o.side) == "sell"
                 and text(o.type) in {"stop", "stop_limit"}
-                and text(o.status) in PROTECTIVE
+                and (
+                    text(o.status) in PROTECTIVE
+                    or (text(o.status) == "held" and str(o.id) in held_stops)
+                )
             ]
             covered = sum(max(0.0, float(o.qty) - float(o.filled_qty or 0)) for o in stops)
             targets = [
