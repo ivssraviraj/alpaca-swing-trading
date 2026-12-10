@@ -281,3 +281,25 @@ def test_daily_candidates_upsert_by_session_and_symbol(tmp_path):
         )
         assert tab.append_rows.call_count == 1
     assert all(call.args == (CANDIDATE_TAB,) for call in book.worksheet.call_args_list)
+
+
+def test_pending_protection_is_not_canceled_and_canceled_recovery_can_retry(tmp_path):
+    e = filled_env(tmp_path)
+    entry = e.trading.roots[0]
+    entry.legs[0].status = "pending_new"
+    with e.store.writer():
+        snapshot = e.broker.manage(NOW)
+        assert not snapshot.safe
+        assert not e.trading.cancellations
+        assert len(e.trading.submissions) == 1
+
+        for leg in entry.legs:
+            leg.status = "canceled"
+        assert e.broker.manage(NOW).safe
+        recovery = e.trading.roots[-1]
+        recovery.status = recovery.legs[0].status = "canceled"
+        assert e.broker.manage(NOW).safe
+
+    assert len(e.trading.submissions) == 3
+    assert e.trading.submissions[-1].client_order_id != recovery.client_order_id
+    assert e.trading.submissions[-1].qty == float(entry.filled_qty)

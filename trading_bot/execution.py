@@ -26,6 +26,8 @@ from .universe import text
 
 TERMINAL = {"filled", "canceled", "expired", "rejected", "replaced"}
 PROTECTIVE = {"new", "accepted", "partially_filled"}
+PROTECTION_ACTIVATION_GRACE = timedelta(seconds=60)
+MAX_PROTECTION_ATTEMPTS = 3
 
 
 def active(order):
@@ -724,6 +726,21 @@ class Broker:
                 "closed-recovery:" + candidate.signal_id,
             )
             return
+        if not extended and not close:
+            snapshot = self.reconcile(now)
+            if "Missing/mismatched protective exit " + symbol not in snapshot.reasons:
+                return
+            for order in self.last_orders:
+                if (
+                    str(order.id) in self.owned_ids
+                    and order.symbol == symbol
+                    and text(order.side) == "sell"
+                    and text(order.status) == "pending_new"
+                ):
+                    submitted = getattr(order, "submitted_at", None) or order.created_at
+                    if now < submitted + PROTECTION_ACTIVATION_GRACE:
+                        emit("paper_protection_activation_pending", "INFO", symbol=symbol)
+                        return
         owned_open = [o for o in self.last_orders if o.symbol == symbol and active(o)]
         if any(str(o.id) not in self.owned_ids for o in owned_open):
             raise ValueError("Manual order prevents exit recovery")
@@ -780,7 +797,14 @@ class Broker:
                     ),
                 ]
             )
-        identifier = "ax-" + fingerprint(identity)[:32]
+        identifier = self.recovery_identifier(identity, retry_protection=kind == "protect")
+        if identifier is None:
+            self.notify(
+                "safety",
+                "PAPER protection recovery attempts exhausted: " + symbol,
+                "recovery-exhausted:" + candidate.signal_id,
+            )
+            return
         if self.by_client_id(identifier) is not None:
             self.notify(
                 "safety",
@@ -828,3 +852,17 @@ class Broker:
                 stop_loss=StopLossRequest(stop_price=candidate.stop),
             )
         self.submit_once(request, now)
+
+    def recovery_identifier(self, identity, *, retry_protection):
+        identifier = "ax-" + fingerprint(identity)[:32]
+        if not retry_protection:
+            return identifier
+        for attempt in range(MAX_PROTECTION_ATTEMPTS):
+            if attempt:
+                identifier = "ax-" + fingerprint([*identity, "retry", attempt])[:32]
+            order = self.by_client_id(identifier)
+            if order is None or text(order.status) not in {"canceled", "expired"}:
+                return identifier
+            if float(order.filled_qty or 0) > 0:
+                return identifier
+        return None
