@@ -83,6 +83,18 @@ def build_summary(directory: Path):
                 "**Sector mapping is incomplete.** Unknown symbols share one concentration bucket. Configure a verified `SECTOR_MAP_PATH`; sectors are never guessed.",
                 "",
             ]
+    missing_fresh_quotes = [
+        row["details"]
+        for row in records
+        if row.get("event") == "audit.extended_position_check" and not row["details"]["fresh_quote"]
+    ]
+    for details in missing_fresh_quotes:
+        symbol = cell(details["symbol"])
+        age = details.get("quote_age_seconds")
+        age_text = "unavailable" if age is None else f"{age:.0f}s"
+        rows.append(f"- {symbol}: no fresh extended-hours quote (quote age: {age_text}).")
+    if missing_fresh_quotes:
+        rows.append("")
     quote_errors = [r for r in records if r.get("event") == "audit.extended_quote_unavailable"]
     if quote_errors:
         rows += [
@@ -106,6 +118,7 @@ def build_summary(directory: Path):
             details = row.get("details", row)
             detail = (
                 details.get("reason")
+                or details.get("status")
                 or details.get("error_type")
                 or details.get("explanation")
                 or details.get("reasons")

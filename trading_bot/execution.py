@@ -602,6 +602,7 @@ class Broker:
             "positions": len(symbols),
             "exit_signals": 0,
             "unavailable": 0,
+            "without_fresh_quote": 0,
         }
         if not symbols:
             return summary
@@ -629,18 +630,24 @@ class Broker:
                 self.store.audit("extended_earnings_unavailable", error_details(exc), now)
         # Alpaca serves indicative overnight quotes separately from delayed BOATS bars.
         quote_feed = "overnight" if feed == "boats" else feed
+        quote_request_failed = False
         for symbol in sorted(symbols):
             quote = None
             try:
                 quote = market.quote(symbol, feed=quote_feed)
             except Exception as exc:
+                quote_request_failed = True
                 self.store.audit(
                     "extended_quote_unavailable",
                     {"symbol": symbol, "feed": quote_feed, **error_details(exc)},
                     now,
                 )
-            if quote and not self.fresh_exit_quote(quote, clock(), opened, closed):
+            checked_at = clock()
+            quote_age_seconds = (checked_at - quote.at).total_seconds() if quote else None
+            if quote and not self.fresh_exit_quote(quote, checked_at, opened, closed):
                 quote = None
+            if quote is None:
+                summary["without_fresh_quote"] += 1
             price = quote.bid if quote else prices.get(symbol)
             if price is None:
                 summary["unavailable"] += 1
@@ -657,6 +664,8 @@ class Broker:
                     "symbol": symbol,
                     "price": price,
                     "fresh_quote": quote is not None,
+                    "quote_feed": quote_feed,
+                    "quote_age_seconds": quote_age_seconds,
                     "exit_reason": reason,
                 },
                 now,
@@ -679,12 +688,13 @@ class Broker:
             self.recover(
                 symbol, candidate, now, close=True, extended=(quote, opened, closed, clock)
             )
-        if summary["unavailable"]:
-            summary["status"] = (
-                "EXTENDED_DATA_PENDING"
-                if now < opened + timedelta(minutes=21)
-                else "EXTENDED_DATA_MISSING"
-            )
+        if summary["without_fresh_quote"]:
+            if now < opened + timedelta(minutes=21):
+                summary["status"] = "EXTENDED_DATA_PENDING"
+            elif quote_request_failed and summary["unavailable"]:
+                summary["status"] = "EXTENDED_DATA_MISSING"
+            else:
+                summary["status"] = "EXTENDED_DATA_DEGRADED"
         return summary
 
     def fresh_exit_quote(self, quote, now, opened, closed):

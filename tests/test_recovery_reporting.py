@@ -54,6 +54,23 @@ def test_extended_empty_portfolio_does_not_request_market_data(tmp_path):
     assert not evidence.mock_calls
 
 
+def test_extended_stale_quote_without_bars_degrades_but_provider_failure_still_fails(tmp_path):
+    e = filled_env(tmp_path)
+    market, evidence = Mock(), Mock()
+    market.extended_prices.return_value = {}
+    evidence.calendar.return_value = ([], True)
+    window = (NOW - timedelta(hours=1), NOW + timedelta(hours=1), "boats")
+    market.quote.return_value = NS(at=NOW - timedelta(minutes=2), bid=90, ask=91)
+    with e.store.writer():
+        result = e.broker.monitor_extended(market, evidence, window, lambda: NOW)
+        assert result["status"] == "EXTENDED_DATA_DEGRADED"
+        market.quote.side_effect = requests.ConnectionError()
+        result = e.broker.monitor_extended(market, evidence, window, lambda: NOW)
+        assert result["status"] == "EXTENDED_DATA_MISSING"
+    assert len(e.trading.submissions) == 1
+    assert not e.trading.cancellations
+
+
 @pytest.mark.parametrize(("bar_feed", "quote_feed"), [("sip", "sip"), ("boats", "overnight")])
 def test_extended_stop_exit_sells_only_owned_position(tmp_path, bar_feed, quote_feed):
     e = filled_env(tmp_path)

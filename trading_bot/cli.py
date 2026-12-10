@@ -286,7 +286,8 @@ def _main(argv=None):
                     )
                     reporter.fills()
                     reporter.sheet()
-                    emit("extended_portfolio_check", "INFO", **result)
+                    level = "WARNING" if result["status"] == "EXTENDED_DATA_DEGRADED" else "INFO"
+                    emit("extended_portfolio_check", level, **result)
                 else:
                     pipeline = Pipeline(
                         cfg,
