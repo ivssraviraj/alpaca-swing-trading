@@ -52,7 +52,8 @@ def test_exchange_calendar_handles_dst_and_early_close(due):
     "due,feed",
     [
         ("2026-12-07T01:03:00Z", "boats"),
-        ("2026-12-07T02:03:00Z", "sip"),
+        ("2026-12-07T02:03:00Z", "boats"),
+        ("2026-12-07T08:48:00Z", "boats"),
         ("2026-12-07T09:03:00Z", "sip"),
         ("2026-12-07T14:33:00Z", None),
         ("2026-12-07T21:03:00Z", "sip"),

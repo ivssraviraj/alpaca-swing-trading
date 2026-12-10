@@ -83,6 +83,22 @@ def build_summary(directory: Path):
                 "**Sector mapping is incomplete.** Unknown symbols share one concentration bucket. Configure a verified `SECTOR_MAP_PATH`; sectors are never guessed.",
                 "",
             ]
+    quote_errors = [r for r in records if r.get("event") == "audit.extended_quote_unavailable"]
+    if quote_errors:
+        rows += [
+            "### Extended-hours quote errors",
+            "",
+            "| Symbol | Feed | Error |",
+            "|---|---|---|",
+        ]
+        for row in quote_errors:
+            details = row["details"]
+            status = details.get("http_status")
+            error = f"HTTP {status}" if status else details.get("error_type", "Unknown")
+            rows.append(
+                f"| {cell(details['symbol'])} | {cell(details.get('feed', 'unknown'))} | {cell(error)} |"
+            )
+        rows.append("")
     errors = [r for r in records if r.get("level") in {"WARNING", "ERROR"}]
     if errors:
         rows += ["### Recent warnings / failures", "", "| Stage / event | Detail |", "|---|---|"]

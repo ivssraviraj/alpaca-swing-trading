@@ -54,7 +54,8 @@ def test_extended_empty_portfolio_does_not_request_market_data(tmp_path):
     assert not evidence.mock_calls
 
 
-def test_extended_stop_exit_sells_only_owned_position(tmp_path):
+@pytest.mark.parametrize(("bar_feed", "quote_feed"), [("sip", "sip"), ("boats", "overnight")])
+def test_extended_stop_exit_sells_only_owned_position(tmp_path, bar_feed, quote_feed):
     e = filled_env(tmp_path)
     position = e.trading.current_positions[0]
     e.trading.get_clock = Mock(return_value=NS(is_open=False))
@@ -64,7 +65,7 @@ def test_extended_stop_exit_sells_only_owned_position(tmp_path):
     market.daily.return_value = {}
     evidence = Mock()
     evidence.calendar.return_value = ([], True)
-    window = (now.replace(hour=21), now.replace(hour=23), "sip")
+    window = (now.replace(hour=21), now.replace(hour=23), bar_feed)
     with e.store.writer():
         e.broker.reconcile(now)
         position_candidate = e.broker.candidates[position.symbol]
@@ -77,6 +78,7 @@ def test_extended_stop_exit_sells_only_owned_position(tmp_path):
         result = e.broker.monitor_extended(market, evidence, window, lambda: now)
     assert result["exit_signals"] == 1
     market.extended_prices.assert_called_with({position.symbol}, *window, now)
+    market.quote.assert_called_with(position.symbol, feed=quote_feed)
     order = e.trading.submissions[-1]
     assert order.symbol == position.symbol and order.extended_hours
     assert order.side.value == "sell" and order.type.value == "limit"

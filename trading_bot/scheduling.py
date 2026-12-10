@@ -40,7 +40,7 @@ def scan_window(now):
     if hour == 20:
         return at(previous, 20), at(previous, 21), "boats"
     if hour >= 21 or hour < 4:
-        return at(previous, 21), at(session_day, 4), "sip"
+        return at(previous, 21), at(session_day, 4), "boats"
     if now < opened:
         return at(day, 4), opened, "sip"
     end = at(day, 17 if closed.astimezone(local.tzinfo).hour < 16 else 20)

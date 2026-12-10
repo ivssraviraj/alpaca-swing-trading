@@ -627,13 +627,17 @@ class Broker:
                 events, _ = evidence.calendar(now)
             except Exception as exc:
                 self.store.audit("extended_earnings_unavailable", error_details(exc), now)
+        # Alpaca serves indicative overnight quotes separately from delayed BOATS bars.
+        quote_feed = "overnight" if feed == "boats" else feed
         for symbol in sorted(symbols):
             quote = None
             try:
-                quote = market.quote(symbol, feed=feed)
+                quote = market.quote(symbol, feed=quote_feed)
             except Exception as exc:
                 self.store.audit(
-                    "extended_quote_unavailable", {"symbol": symbol, **error_details(exc)}, now
+                    "extended_quote_unavailable",
+                    {"symbol": symbol, "feed": quote_feed, **error_details(exc)},
+                    now,
                 )
             if quote and not self.fresh_exit_quote(quote, clock(), opened, closed):
                 quote = None
