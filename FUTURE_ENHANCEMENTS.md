@@ -4,6 +4,14 @@ This roadmap separates proposed work from current behavior. It covers the
 [Sheets research workflow](#sheets-watchlist-and-staged-ai-research) and the
 [quantitative engine roadmap](#quantitative-swing-trading-engine-roadmap).
 
+## After-hours position monitoring and exits
+
+Status: deferred pending provider access. Verify that the workflow credentials
+can read current SIP quotes in premarket and after-hours and that the overnight
+feed provides eligible fresh quotes before restoring automated exit monitoring.
+Keep the session, quote freshness, ownership, and order recovery safeguards.
+Delayed prices may support monitoring only.
+
 ## Sheets watchlist and staged AI research
 
 Status: planned; not implemented. Requested on 2026-11-22.

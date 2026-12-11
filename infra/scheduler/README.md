@@ -146,13 +146,11 @@ from 8 p.m. ET on the evening preceding a NYSE trading day through its 8 p.m. cl
 On NYSE half-days the daytime block ends at 5 p.m. ET. Starting Dec 9, the
 external scheduler runs the regular-session scanner every five minutes, three
 minutes after each candle boundary, with a two-minute engine admission window.
-Extended-hours slots retain the 15-minute cadence and check held positions only. The engine checks
-SIP or BOATS quotes and uses delayed historical bars for visibility when fresh
-quotes are unavailable. Observe slots record exit signals. Paper execution slots
-can submit an extended-hours sell limit for a bot-owned position with a fresh
-quote after existing protection is confirmed canceled. Missing fresh quotes
-leave protection in place. DST conversion and
-session closes come from the exported exchange calendar.
+Extended-hours slots retain the 15-minute cadence for broker reconciliation,
+guarded cancellation of expired paper entries, and reporting. They record
+`EXTENDED_MONITORING_DEFERRED`. After-hours quote checks and automated exits are
+deferred pending real-time data access. DST conversion and session closes come
+from the exported exchange calendar.
 
 For the first valid session slot, compare `/status`, the GitHub run's exact input,
 its audit artifact's `schedule_receipt.json`, and the persistent PostgreSQL slot

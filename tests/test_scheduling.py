@@ -246,6 +246,38 @@ def test_cli_does_not_start_pipeline_if_monitoring_consumes_remaining_window(tmp
         store.close()
 
 
+def test_cli_extended_slot_reconciles_without_market_data(tmp_path, monkeypatch, capsys):
+    due = "2026-12-11T22:18:00Z"
+
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (instant(due) + timedelta(seconds=30)).astimezone(tz or timezone.utc)
+
+    settings = cfg(tmp_path)
+    monkeypatch.setattr(cli, "Settings", lambda: settings)
+    monkeypatch.setattr(cli, "configure", lambda *_: None)
+    monkeypatch.setattr(cli, "datetime", FixedDateTime)
+    market = Mock()
+    broker = Mock(positions=[object()])
+    reporter = Mock()
+    trading = Mock(_base_url="https://paper-api.alpaca.markets")
+    monkeypatch.setattr("trading_bot.providers.clients", lambda _: (trading, market, Mock()))
+    monkeypatch.setattr("trading_bot.execution.Broker", lambda *_: broker)
+    monkeypatch.setattr("trading_bot.reporting.Reporter", lambda *_: reporter)
+    for name, value in external(due, EXTERNAL_SCHEDULER_MODE="paper-execute").items():
+        monkeypatch.setenv(name, value)
+
+    assert cli.main(["paper-execute"]) == 0
+    broker.reconcile.assert_called_once()
+    broker.cancel_expired_entries.assert_called_once()
+    broker.monitor_extended.assert_not_called()
+    assert not market.mock_calls
+    reporter.fills.assert_called_once()
+    reporter.sheet.assert_called_once()
+    assert json.loads(capsys.readouterr().out)["status"] == "EXTENDED_MONITORING_DEFERRED"
+
+
 def test_external_five_minute_regular_slot_has_bounded_deadline():
     due = "2026-12-09T14:38:00Z"
     slot, status = scheduled_request("observe", external(due), instant("2026-12-09T14:39:00Z"))

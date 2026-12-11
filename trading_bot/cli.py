@@ -278,16 +278,17 @@ def _main(argv=None):
                 reporter = Reporter(cfg, store)
                 broker = Broker(trading, cfg, store, args.mode, reporter.notify)
                 if extended:
-                    result = broker.monitor_extended(
-                        data,
-                        EvidenceService(news, cfg, store),
-                        extended,
-                        lambda: datetime.now(timezone.utc),
-                    )
+                    broker.reconcile(now)
+                    if args.mode == "paper-execute":
+                        broker.cancel_expired_entries(now)
                     reporter.fills()
                     reporter.sheet()
-                    level = "WARNING" if result["status"] == "EXTENDED_DATA_DEGRADED" else "INFO"
-                    emit("extended_portfolio_check", level, **result)
+                    result = {
+                        "status": "EXTENDED_MONITORING_DEFERRED",
+                        "scanned": 0,
+                        "positions": len(broker.positions),
+                    }
+                    emit("extended_monitoring_deferred", "INFO", **result)
                 else:
                     pipeline = Pipeline(
                         cfg,
@@ -304,8 +305,6 @@ def _main(argv=None):
                     receipt = finish_slot(store, receipt, result, datetime.now(timezone.utc))
                     publish_receipt(receipt, cfg.reports_dir, os.environ)
                 print(json.dumps(result, default=str))
-                if result.get("status") == "EXTENDED_DATA_MISSING":
-                    return 2
         finally:
             try:
                 store.export(cfg.reports_dir)
