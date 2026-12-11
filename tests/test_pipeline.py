@@ -209,3 +209,61 @@ def test_pipeline_fetches_candidate_news_once(tmp_path):
         result = e.pipeline.run("paper-execute")
     assert e.evidence.calls == 1
     assert result["submitted"] == 1
+
+
+@pytest.mark.parametrize(
+    ("outcome", "cancel_reason"),
+    [
+        ("fill", None),
+        ("missing_setup_data", "Missing final technical data"),
+        ("timeout", "fill_window_elapsed"),
+    ],
+)
+def test_pending_entry_waits_only_while_setup_is_valid(
+    tmp_path, monkeypatch, outcome, cancel_reason
+):
+    e = environment(tmp_path)
+    submit = e.trading.submit_order
+    intraday = e.market.intraday
+    fills = []
+    elapsed = 0.0
+
+    def submit_pending(order_data):
+        parent = submit(order_data)
+        fills.append((parent, parent.filled_qty, e.trading.current_positions))
+        parent.status = "pending_new"
+        parent.filled_qty = "0"
+        e.trading.current_positions = []
+        return parent
+
+    def refresh(symbols, now):
+        if fills and outcome == "missing_setup_data":
+            return {}
+        return intraday(symbols, now)
+
+    def poll_delay(seconds):
+        nonlocal elapsed
+        elapsed += seconds
+        if outcome != "fill":
+            return
+        parent, quantity, positions = fills[0]
+        parent.status = "filled"
+        parent.filled_qty = quantity
+        e.trading.current_positions = positions
+
+    monkeypatch.setattr(e.trading, "submit_order", submit_pending)
+    monkeypatch.setattr(e.market, "intraday", refresh)
+    monkeypatch.setattr("trading_bot.execution.monotonic", lambda: elapsed)
+    monkeypatch.setattr("trading_bot.execution.sleep", poll_delay)
+    with e.store.writer():
+        result = e.pipeline.run("paper-execute")
+
+    assert result["submitted"] == 1
+    assert bool(e.store.events("fill")) == (outcome == "fill")
+    cancellations = e.store.events("entry_cancel_requested")
+    if cancel_reason is None:
+        assert not e.trading.cancellations
+        assert not cancellations
+    else:
+        assert e.trading.cancellations == [fills[0][0].id]
+        assert cancellations[0]["payload"]["reason"] == cancel_reason

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_DOWN, Decimal
 from math import isfinite
+from time import monotonic, sleep
 from zoneinfo import ZoneInfo
 
 from alpaca.trading.enums import OrderClass, OrderSide, QueryOrderStatus, TimeInForce
@@ -25,6 +26,8 @@ from .risk import plan_order
 from .universe import text
 
 TERMINAL = {"filled", "canceled", "expired", "rejected", "replaced"}
+ENTRY_FILL_SECONDS = 10
+ENTRY_POLL_SECONDS = 1
 PROTECTIVE = {"new", "accepted", "partially_filled"}
 PROTECTION_ACTIVATION_GRACE = timedelta(seconds=60)
 MAX_PROTECTION_ATTEMPTS = 3
@@ -351,6 +354,7 @@ class Broker:
         correlations,
         *,
         clock=None,
+        recheck_setup=None,
     ):
         emit(
             "execution_requested",
@@ -397,6 +401,7 @@ class Broker:
         payload = {
             "candidate": candidate.model_dump(mode="json"),
             "kind": "entry",
+            "monitor_until": (now + timedelta(seconds=ENTRY_FILL_SECONDS)).isoformat(),
             "ai_reason": approval.decision.reasoning_summary if approval else "",
             "quantity": plan.quantity,
             "approval": approval.model_dump(mode="json") if approval else None,
@@ -436,28 +441,77 @@ class Broker:
         # GTC brackets preserve protection overnight; entry expiry is explicitly
         # canceled on each reconciliation when its signal expires.
         result = self.submit_once(request, now)
-        # Do not leave a resting entry working until the next best-effort cron.
-        # A cancellation failure is ambiguous and freezes subsequent risk.
         if result is not None and active(result):
-            latest = self.by_client_id(candidate.signal_id)
-            if latest is None:
-                raise ValueError("Entry acknowledgement disappeared")
-            if active(latest):
-                try:
-                    self.cancel_order(latest.id)
-                except Exception:
-                    self.notify(
-                        "safety",
-                        "PAPER entry cancellation uncertain: " + candidate.symbol,
-                        "cancel:" + candidate.signal_id,
-                    )
-                    raise ValueError("Entry cancellation ambiguous") from None
+
+            def validate_working_entry():
+                if recheck_setup is not None:
+                    recheck_setup()
+                quote = market.quote(candidate.symbol)
+                plan_order(
+                    candidate,
+                    approval,
+                    news,
+                    quote,
+                    current,
+                    self.cfg,
+                    clock() if clock is not None else now,
+                    events,
+                    calendar_ok,
+                    correlations,
+                )
+
+            self.monitor_entry(candidate, validate_working_entry, clock or (lambda: now))
         self.manage(
             datetime.now(timezone.utc)
             if abs((datetime.now(timezone.utc) - now).total_seconds()) < 120
             else now
         )
         return result
+
+    @traced("broker.monitor_entry")
+    def monitor_entry(self, candidate, validate, clock):
+        deadline = monotonic() + ENTRY_FILL_SECONDS
+        try:
+            while True:
+                latest = self.by_client_id(candidate.signal_id)
+                if latest is None:
+                    raise ValueError("Entry acknowledgement disappeared")
+                if not active(latest):
+                    return
+                if float(latest.filled_qty or 0) > 0:
+                    reason = "partial_fill"
+                    break
+                if monotonic() >= deadline:
+                    reason = "fill_window_elapsed"
+                    break
+                validate()
+                remaining = deadline - monotonic()
+                if remaining > 0:
+                    sleep(min(ENTRY_POLL_SECONDS, remaining))
+        except Exception as exc:
+            reason = error_details(exc).get("reason", type(exc).__name__)
+        try:
+            latest = self.by_client_id(candidate.signal_id)
+            if latest is None:
+                raise ValueError("Entry acknowledgement disappeared")
+            if active(latest):
+                self.cancel_order(latest.id)
+                self.store.audit(
+                    "entry_cancel_requested",
+                    {
+                        "symbol": candidate.symbol,
+                        "signal_id": candidate.signal_id,
+                        "reason": reason,
+                    },
+                    clock(),
+                )
+        except Exception:
+            self.notify(
+                "safety",
+                "PAPER entry cancellation uncertain: " + candidate.symbol,
+                "cancel:" + candidate.signal_id,
+            )
+            raise ValueError("Entry cancellation ambiguous") from None
 
     @traced("broker.submit_once")
     def submit_once(self, request, now):
@@ -559,16 +613,7 @@ class Broker:
                     "PAPER reconciliation requires intervention: " + reason,
                     "unsafe-state:" + fingerprint(reason),
                 )
-        for order in self.last_orders:
-            c = self.candidates.get(order.symbol)
-            if (
-                str(order.id) in self.owned_ids
-                and c
-                and text(order.side) == "buy"
-                and active(order)
-                and now >= c.expires_at
-            ):
-                self.cancel_order(order.id)
+        self.cancel_expired_entries(now)
         for pos in self.positions:
             c = self.candidates.get(pos.symbol)
             if not c or abs(self.ledger_qty.get(pos.symbol, 0) - float(pos.qty)) > 1e-6:
@@ -598,6 +643,31 @@ class Broker:
                 self.recover(pos.symbol, c, now, close=bool(reason))
         return self.reconcile(now)
 
+    def cancel_expired_entries(self, now):
+        intents = {intent["id"]: intent["payload"] for intent in self.store.intents()}
+        for order in self.last_orders:
+            if (
+                str(order.id) not in self.owned_ids
+                or text(order.side) != "buy"
+                or not active(order)
+            ):
+                continue
+            payload = intents.get(str(order.client_order_id))
+            if payload is None:
+                continue
+            candidate = Candidate.model_validate(payload["candidate"])
+            deadline = candidate.expires_at
+            if payload.get("monitor_until"):
+                deadline = min(deadline, datetime.fromisoformat(payload["monitor_until"]))
+            if now >= deadline:
+                self.mutation_gate()
+                self.cancel_order(order.id)
+                self.store.audit(
+                    "entry_cancel_requested",
+                    {"symbol": order.symbol, "signal_id": candidate.signal_id, "reason": "expired"},
+                    now,
+                )
+
     def position_exit_reason(self, c, now, events, daily):
         from .exits import managed_exit
         from .signals import prior_daily
@@ -625,6 +695,8 @@ class Broker:
         now = clock()
         opened, closed, feed = window
         self.reconcile(now)
+        if self.mode == "paper-execute":
+            self.cancel_expired_entries(now)
         symbols = {p.symbol for p in self.positions}
         summary = {
             "status": "EXTENDED_DATA_OK",

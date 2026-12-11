@@ -354,30 +354,36 @@ class Pipeline:
                 stage = "approval_revalidation"
                 validate_research(approval, c, news, now, self.cfg, enriched)
                 stage = "technical_recheck_after_ai"
-                refreshed = self.data.intraday([c.symbol], now)
-                now = self.clock()
-                if c.symbol not in refreshed:
-                    raise ValueError("Missing final technical data")
-                detail = {"phase": "after_ai"}
-                final = scan(
-                    c.symbol,
-                    c.company,
-                    refreshed[c.symbol],
-                    daily[c.symbol],
-                    daily.get("SPY", pd.DataFrame()),
-                    enriched,
-                    market_regime,
-                    self.cfg,
-                    now,
-                    row["sector"],
-                    diagnostics=detail,
-                )
-                self.store.trace("scan_diagnostic", detail, now)
-                if not any(
-                    fingerprint(x.model_dump(mode="json")) == fingerprint(c.model_dump(mode="json"))
-                    for x in final
-                ):
-                    raise ValueError("Signal changed before execution")
+
+                def recheck_setup(phase):
+                    refreshed = self.data.intraday([c.symbol], self.clock())
+                    now = self.clock()
+                    if c.symbol not in refreshed:
+                        raise ValueError("Missing final technical data")
+                    detail = {"phase": phase}
+                    final = scan(
+                        c.symbol,
+                        c.company,
+                        refreshed[c.symbol],
+                        daily[c.symbol],
+                        daily.get("SPY", pd.DataFrame()),
+                        enriched,
+                        market_regime,
+                        self.cfg,
+                        now,
+                        row["sector"],
+                        diagnostics=detail,
+                    )
+                    self.store.trace("scan_diagnostic", detail, now)
+                    if not any(
+                        fingerprint(x.model_dump(mode="json"))
+                        == fingerprint(c.model_dump(mode="json"))
+                        for x in final
+                    ):
+                        raise ValueError("Signal changed before execution")
+                    return now
+
+                now = recheck_setup("after_ai")
                 stage = "risk_and_quote_validation"
                 portfolio = self.broker.reconcile(now)
                 corr = correlations(c.symbol, daily, portfolio.positions)
@@ -413,6 +419,7 @@ class Pipeline:
                         calendar_ok,
                         corr,
                         clock=self.clock,
+                        recheck_setup=lambda: recheck_setup("working_entry"),
                     )
                     submitted += int(result is not None)
                 elif conditional_count < self.cfg.max_entries_per_scan:
