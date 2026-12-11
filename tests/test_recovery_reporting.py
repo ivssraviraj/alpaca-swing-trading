@@ -325,3 +325,23 @@ def test_held_oco_stop_requires_matching_active_parent_and_full_coverage(tmp_pat
         stop.qty = expected_qty
         target.status = "canceled"
         assert not e.broker.reconcile(NOW).safe
+
+
+def test_filled_bracket_held_stop_preserves_original_protection(tmp_path):
+    e = filled_env(tmp_path)
+    entry = e.trading.roots[0]
+    entry.order_class = "bracket"
+    stop, target = entry.legs
+    stop.status = "held"
+
+    with e.store.writer():
+        assert e.broker.manage(NOW).safe
+        assert not e.trading.cancellations
+        assert len(e.trading.submissions) == 1
+
+        target_price = target.limit_price
+        target.limit_price = float(target_price) + 1
+        assert not e.broker.reconcile(NOW).safe
+        target.limit_price = target_price
+        target.status = "canceled"
+        assert not e.broker.reconcile(NOW).safe

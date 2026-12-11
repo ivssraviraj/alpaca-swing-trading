@@ -184,19 +184,34 @@ class Broker:
             quantities[pos.symbol] = qty
             exposure += qty * max(float(pos.current_price), float(pos.avg_entry_price))
             sectors[c.sector] = sectors.get(c.sector, 0) + 1
-            # Alpaca keeps the stop leg of an OCO held while it waits for its trigger.
-            # Require the matching owned take-profit parent and the planned prices.
+            # A linked stop can be held until triggered under either an OCO
+            # target or a fully filled buy bracket. Verify its active sibling.
+            exit_groups = [
+                (target, target.legs or [])
+                for target in owned
+                if target.symbol == pos.symbol and text(getattr(target, "order_class", "")) == "oco"
+            ]
+            for entry in owned:
+                if (
+                    entry.symbol == pos.symbol
+                    and str(entry.client_order_id) == c.signal_id
+                    and text(getattr(entry, "order_class", "")) == "bracket"
+                    and text(entry.side) == "buy"
+                    and text(entry.status) == "filled"
+                ):
+                    legs = entry.legs or []
+                    exit_groups.extend((target, legs) for target in legs)
             held_stops = {
                 str(leg.id)
-                for target in owned
-                if target.symbol == pos.symbol
+                for target, legs in exit_groups
+                if str(target.id) in owned_ids
+                and target.symbol == pos.symbol
                 and text(target.side) == "sell"
                 and text(target.type) == "limit"
-                and text(getattr(target, "order_class", "")) == "oco"
                 and text(target.status) in PROTECTIVE
                 and target.limit_price is not None
                 and float(target.limit_price) == c.target
-                for leg in (target.legs or [])
+                for leg in legs
                 if str(leg.id) in owned_ids
                 and leg.symbol == pos.symbol
                 and text(leg.side) == "sell"
@@ -232,6 +247,28 @@ class Broker:
             target_covered = sum(max(0.0, float(o.qty) - float(o.filled_qty or 0)) for o in targets)
             if abs(covered - qty) > 1e-6 or abs(target_covered - qty) > 1e-6:
                 reasons.append("Missing/mismatched protective exit " + pos.symbol)
+                emit(
+                    "protective_exit_coverage",
+                    "WARNING",
+                    symbol=pos.symbol,
+                    position_qty=qty,
+                    stop_qty=covered,
+                    target_qty=target_covered,
+                    exits=[
+                        {
+                            "id": str(order.id),
+                            "type": text(order.type),
+                            "status": text(order.status),
+                            "quantity": order.qty,
+                            "stop": order.stop_price,
+                            "limit": order.limit_price,
+                        }
+                        for order in owned
+                        if order.symbol == pos.symbol
+                        and text(order.side) == "sell"
+                        and active(order)
+                    ],
+                )
             stop = min((float(o.stop_price) for o in stops), default=c.stop)
             risk += qty * (
                 max(0.0, float(pos.current_price) - stop) + float(pos.current_price) * 0.005
