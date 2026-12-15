@@ -126,7 +126,8 @@ def test_time_exit_cancel_then_close_owned_quantity(tmp_path):
     assert not e.trading.current_positions
 
 
-def test_cancel_pending_never_submits_exit(tmp_path):
+def test_cancel_pending_never_submits_exit(tmp_path, monkeypatch):
+    monkeypatch.setattr("trading_bot.execution.sleep", lambda seconds: None)
     e = filled_env(tmp_path)
     e.trading.roots[0].filled_at = NOW - timedelta(days=30)
     e.trading.pending_cancel = True
@@ -345,3 +346,62 @@ def test_filled_bracket_held_stop_preserves_original_protection(tmp_path):
         target.limit_price = target_price
         target.status = "canceled"
         assert not e.broker.reconcile(NOW).safe
+
+
+@pytest.mark.parametrize("breached", [False, True])
+def test_lone_stop_async_cancel_recovers_in_same_run(tmp_path, monkeypatch, breached):
+    e = filled_env(tmp_path)
+    for leg in e.trading.roots[0].legs:
+        leg.status = "canceled"
+    with e.store.writer():
+        assert e.broker.manage(NOW).safe
+    target = e.trading.roots[-1]
+    target.order_class = "oco"
+    stop = target.legs[0]
+    target.status = "canceled"
+    if breached:
+        e.trading.current_positions[0].current_price = str(float(stop.stop_price) - 0.1)
+    e.trading.pending_cancel = True
+
+    def settle(seconds):
+        if stop.status == "pending_cancel":
+            assert len(e.trading.submissions) == 2
+            stop.status = target.status = "canceled"
+
+    monkeypatch.setattr("trading_bot.execution.sleep", settle)
+    with e.store.writer():
+        assert e.broker.manage(NOW).safe
+    assert e.trading.cancellations == [stop.id]
+    assert len(e.trading.submissions) == 3
+    replacement = e.trading.submissions[-1]
+    assert replacement.qty == float(stop.qty)
+    if breached:
+        assert replacement.type.value == "market"
+    else:
+        assert replacement.order_class.value == "oco"
+        assert replacement.stop_loss.stop_price == float(stop.stop_price)
+        assert replacement.take_profit.limit_price == float(target.limit_price)
+
+
+def test_lone_stop_fills_before_repair(tmp_path, monkeypatch):
+    e = filled_env(tmp_path)
+    e.trading.roots[0].legs[1].status = "canceled"
+    monkeypatch.setattr("trading_bot.execution.sleep", lambda seconds: e.trading.exit("loss"))
+    with e.store.writer():
+        assert e.broker.manage(NOW).safe
+    assert not e.trading.cancellations
+    assert len(e.trading.submissions) == 1
+    assert len(e.store.events("fill")) == 2
+
+
+def test_target_returns_during_stop_wait_without_cancel(tmp_path, monkeypatch):
+    e = filled_env(tmp_path)
+    target = e.trading.roots[0].legs[1]
+    target.status = "canceled"
+    monkeypatch.setattr(
+        "trading_bot.execution.sleep", lambda seconds: setattr(target, "status", "new")
+    )
+    with e.store.writer():
+        assert e.broker.manage(NOW).safe
+    assert not e.trading.cancellations
+    assert len(e.trading.submissions) == 1

@@ -31,6 +31,7 @@ ENTRY_POLL_SECONDS = 1
 PROTECTIVE = {"new", "accepted", "partially_filled"}
 PROTECTION_ACTIVATION_GRACE = timedelta(seconds=60)
 MAX_PROTECTION_ATTEMPTS = 3
+EXIT_SETTLEMENT_POLLS = 5
 
 
 def active(order):
@@ -895,21 +896,61 @@ class Broker:
                 asset = read_call(self.client.get_asset, symbol)
                 if not (asset.tradable and "overnight_tradable" in (asset.attributes or ())):
                     return
-        # Cancel one member, then reconcile before canceling another. OCO siblings
-        # can fill during cancellation; no close request until every member is terminal.
+        # A canceled OCO target can coincide with the stop activating. Give
+        # the broker a chance to fill it before attempting a cancel/repair.
+        if not extended and not close and len(owned_open) == 1:
+            stop = owned_open[0]
+            if (
+                text(stop.side) == "sell"
+                and text(stop.type) == "stop"
+                and text(stop.status) in PROTECTIVE
+                and stop.stop_price is not None
+                and float(stop.stop_price) == candidate.stop
+                and abs(
+                    float(stop.qty) - float(stop.filled_qty or 0) - self.ledger_qty.get(symbol, 0)
+                )
+                <= 1e-6
+            ):
+                emit("waiting_for_stop_fill", symbol=symbol, order_id=str(stop.id))
+                for _ in range(EXIT_SETTLEMENT_POLLS):
+                    sleep(1)
+                    current = read_call(self.client.get_order_by_id, stop.id)
+                    if not active(current) or text(current.status) == "pending_cancel":
+                        break
+                snapshot = self.reconcile(now)
+                if "Missing/mismatched protective exit " + symbol not in snapshot.reasons:
+                    return
+                owned_open = [o for o in self.last_orders if o.symbol == symbol and active(o)]
+                if any(
+                    str(o.id) != str(stop.id) or str(o.id) not in self.owned_ids for o in owned_open
+                ):
+                    return
+        pending_ids = []
         for order in owned_open:
             current = read_call(self.client.get_order_by_id, order.id)
-            if active(current) and text(current.status) != "pending_cancel":
-                self.cancel_order(current.id)
-        fresh = self.orders()
-        if any(o.symbol == symbol and active(o) for o in fresh):
-            return  # cancellation asynchronous; next invocation reconciles
+            if active(current):
+                pending_ids.append(order.id)
+                if text(current.status) != "pending_cancel":
+                    self.cancel_order(current.id)
+        # Cancellation is asynchronous. A single stale read previously left
+        # positions without either exit until the next scheduler slot.
+        for attempt in range(EXIT_SETTLEMENT_POLLS + 1):
+            if not pending_ids:
+                break
+            if attempt:
+                sleep(1)
+            pending_ids = [
+                oid for oid in pending_ids if active(read_call(self.client.get_order_by_id, oid))
+            ]
+        if pending_ids:
+            emit("exit_cancellation_unconfirmed", "WARNING", symbol=symbol)
+            return
         self.reconcile(now)
         pos = next((p for p in self.positions if p.symbol == symbol), None)
         if pos is None:
             return
         qty = float(pos.qty)
-        if extended and any(o.symbol == symbol and active(o) for o in self.last_orders):
+        if any(o.symbol == symbol and active(o) for o in self.last_orders):
             return
         if text(pos.side) != "long" or qty <= 0 or abs(self.ledger_qty.get(symbol, 0) - qty) > 1e-6:
             raise ValueError("Ownership changed during cancellation")
