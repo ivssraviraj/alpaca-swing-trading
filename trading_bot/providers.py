@@ -290,32 +290,53 @@ class MarketData:
     @traced("market_data.intraday")
     def intraday(self, symbols, now):
         scope = "intraday:" + self.cfg.data_feed
-        session_date = pd.Timestamp(now).tz_convert("America/New_York").date().isoformat()
-        cached = self.store.get_bars(scope, session_date, symbols)
-        result = {}
-        updates = {}
+        midnight = pd.Timestamp(now).tz_convert("America/New_York").normalize()
+        session_date = midnight.date().isoformat()
+        # Keep prior sessions separate so incremental updates only rewrite
+        # today's bars. Existing one-piece cache entries are split on first use.
+        history = self.store.get_bars(scope, session_date, symbols)
+        today = self.store.get_bars(scope + ":today", session_date, history)
+        cached = {}
+        cutoff = now - timedelta(days=7)
+        for symbol, encoded in history.items():
+            prior = decode_frame(encoded)
+            if symbol in today and (prior.empty or prior.index[-1] < midnight):
+                current = decode_frame(today[symbol])
+                if not current.empty:
+                    prior = pd.concat([prior, current]) if not prior.empty else current
+            if not prior.empty:
+                cached[symbol] = prior
+        result, updates, session_updates = {}, {}, {}
         cold = [s for s in symbols if s not in cached]
         warm = [s for s in symbols if s in cached]
         for group, incremental in ((cold, False), (warm, True)):
             if not group:
                 continue
-            start = now - timedelta(days=7)
+            start = cutoff
             if incremental:
-                start = min(pd.Timestamp(cached[s]["index"][-1]) for s in group) - timedelta(
-                    minutes=10
-                )
+                start = min(cached[s].index[-1] for s in group) - timedelta(minutes=10)
             refreshed = self.bars(group, start, now)
             for symbol, frame in refreshed.items():
                 if incremental:
-                    prior = decode_frame(cached[symbol])
-                    frame = pd.concat([prior, frame])
+                    frame = pd.concat([cached[symbol], frame])
                     frame = frame[~frame.index.duplicated(keep="last")].sort_index()
-                    frame = frame[frame.index >= now - timedelta(days=7)]
-                if not frame.empty:
-                    result[symbol] = frame
-                    encoded = encode_frame(frame)
-                    if encoded != cached.get(symbol):
-                        updates[symbol] = encoded
+                if frame.empty:
+                    continue
+                # Retain the fixed historical prefix for this session. Apply
+                # the rolling cutoff only to the frame returned to the scanner.
+                visible = frame[frame.index >= cutoff]
+                if visible.empty:
+                    continue
+                result[symbol] = visible
+                past = encode_frame(frame[frame.index < midnight])
+                current = encode_frame(frame[frame.index >= midnight])
+                if past != history.get(symbol):
+                    updates[symbol] = past
+                if current != today.get(symbol):
+                    session_updates[symbol] = current
+        # Write the tail first. A crash before splitting a legacy row leaves
+        # that complete row authoritative for the next incremental refresh.
+        self.store.put_bars(scope + ":today", session_date, session_updates)
         self.store.put_bars(scope, session_date, updates)
         self.store.audit(
             "data_refresh",

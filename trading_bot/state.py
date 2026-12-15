@@ -22,6 +22,11 @@ class Store:
         self.postgres = bool(database_url)
         self.locked = False
         self._audit_ids = []
+        self._scan_traces = []
+        self._statements = 0
+        self._bar_bytes = 0
+        self._bar_write_bytes = 0
+        self._intent_bytes = 0
         self.debug_traces_enabled = debug_traces_enabled
         emit("state_backend", backend="postgresql" if database_url else "sqlite")
         if database_url:
@@ -39,11 +44,13 @@ class Store:
             "value TEXT NOT NULL, PRIMARY KEY(scope, session_date, symbol))",
             "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS audit (id TEXT PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS audit_kind_at_id ON audit(kind,at,id)",
             "CREATE TABLE IF NOT EXISTS intents (id TEXT PRIMARY KEY, symbol TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL)",
         ):
             self.execute(statement)
 
     def execute(self, sql, params=()):
+        self._statements += 1
         return self.db.execute(sql.replace("?", "%s") if self.postgres else sql, params)
 
     @contextmanager
@@ -89,6 +96,16 @@ class Store:
         row = self.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
         return json.loads(row[0]) if row else default
 
+    def get_many(self, keys):
+        keys = list(dict.fromkeys(keys))
+        values = {}
+        for start in range(0, len(keys), 500):
+            batch = keys[start : start + 500]
+            slots = ",".join("?" for _ in batch)
+            rows = self.execute(f"SELECT key,value FROM kv WHERE key IN ({slots})", batch)
+            values.update((key, json.loads(value)) for key, value in rows)
+        return values
+
     def put(self, key, value):
         self.require_lock()
         self.execute(
@@ -102,13 +119,24 @@ class Store:
         for start in range(0, len(symbols), 500):
             batch = symbols[start : start + 500]
             placeholders = ",".join("?" for _ in batch)
-            rows = self.execute(
-                "SELECT symbol,value FROM bar_cache WHERE scope=? AND session_date=? "
-                f"AND symbol IN ({placeholders})",
-                (scope, session_date, *batch),
+            # PostgreSQL binary results avoid sending base64 overhead over the wire.
+            column = "decode(value, 'base64')" if self.postgres else "value"
+            sql = (
+                f"SELECT symbol,{column} FROM bar_cache WHERE scope=? AND session_date=? "
+                f"AND symbol IN ({placeholders})"
+            )
+            params = (scope, session_date, *batch)
+            if self.postgres:
+                self._statements += 1
+            rows = (
+                self.db.execute(sql.replace("?", "%s"), params, binary=True)
+                if self.postgres
+                else self.execute(sql, params)
             )
             for symbol, value in rows:
-                cached[symbol] = json.loads(zlib.decompress(base64.b64decode(value)))
+                self._bar_bytes += len(value)
+                packed = value if self.postgres else base64.b64decode(value)
+                cached[symbol] = json.loads(zlib.decompress(packed))
         return cached
 
     def put_bars(self, scope, session_date, frames):
@@ -119,18 +147,18 @@ class Store:
             "INSERT INTO bar_cache(scope,session_date,symbol,value) VALUES (?,?,?,?) "
             "ON CONFLICT(scope,session_date,symbol) DO UPDATE SET value=excluded.value"
         )
-        rows = (
-            (
-                scope,
-                session_date,
-                symbol,
-                base64.b64encode(zlib.compress(json.dumps(frame).encode(), level=1)).decode(),
-            )
-            for symbol, frame in frames.items()
-        )
+
+        def rows():
+            for symbol, frame in frames.items():
+                packed = zlib.compress(json.dumps(frame, separators=(",", ":")).encode())
+                encoded = base64.b64encode(packed).decode()
+                self._bar_write_bytes += len(encoded)
+                self._statements += 1
+                yield scope, session_date, symbol, encoded
+
         cursor = self.db.cursor()
         try:
-            cursor.executemany(sql.replace("?", "%s") if self.postgres else sql, rows)
+            cursor.executemany(sql.replace("?", "%s") if self.postgres else sql, rows())
         finally:
             cursor.close()
         self.execute(
@@ -170,7 +198,30 @@ class Store:
 
     def trace(self, kind, payload, at=None):
         if self.debug_traces_enabled:
-            self.audit(kind, safe_value({**payload, "run_id": run_id()}), at)
+            detail = safe_value({**payload, "run_id": run_id()})
+            if kind != "scan_diagnostic":
+                self.audit(kind, detail, at)
+                return
+            # Per-symbol debug traces belong to the run artifact. No trading
+            # decision, ledger checkpoint or candidate record uses this path.
+            if not self.locked:
+                raise RuntimeError("Durable writer lock required")
+            identifier = str(uuid.uuid4())
+            self._scan_traces.append(
+                dict(
+                    id=identifier,
+                    kind=kind,
+                    payload=detail,
+                    at=(at or datetime.now(timezone.utc)).isoformat(),
+                )
+            )
+            emit(
+                "audit." + kind,
+                "INFO",
+                audit_id=identifier,
+                audit_at=at,
+                details=audit_summary(kind, detail),
+            )
 
     def events(self, kind=None, *, start=None, end=None):
         filters, params = [], []
@@ -194,11 +245,28 @@ class Store:
         )
         return result.rowcount == 1
 
-    def intents(self):
-        return [
-            dict(id=r[0], symbol=r[1], payload=json.loads(r[2]), state=r[3])
-            for r in self.execute("SELECT * FROM intents ORDER BY id").fetchall()
-        ]
+    def submission_intent(self, identifier):
+        # Submission must re-read the entire original approval from durable state.
+        row = self.execute(
+            "SELECT id,symbol,payload,state FROM intents WHERE id=?", (identifier,)
+        ).fetchone()
+        if row:
+            self._intent_bytes += len(row[2].encode())
+        return (
+            dict(id=row[0], symbol=row[1], payload=json.loads(row[2]), state=row[3])
+            if row
+            else None
+        )
+
+    def intents(self, *, compact=False):
+        column = "payload"
+        if compact and self.postgres:
+            column = "(payload::jsonb - 'events' - 'news' - 'approval')::text"
+        elif compact:
+            column = "json_remove(payload, '$.events', '$.news', '$.approval')"
+        rows = self.execute(f"SELECT id,symbol,{column},state FROM intents ORDER BY id").fetchall()
+        self._intent_bytes += sum(len(row[2].encode()) for row in rows)
+        return [dict(id=r[0], symbol=r[1], payload=json.loads(r[2]), state=r[3]) for r in rows]
 
     def mark_intent(self, identifier, state):
         self.require_lock()
@@ -246,7 +314,7 @@ class Store:
     def export(self, directory):
         directory.mkdir(parents=True, exist_ok=True)
         # Read only rows inserted through this Store. SQL excludes rolled-back inserts.
-        events = []
+        events = list(self._scan_traces)
         for start in range(0, len(self._audit_ids), 500):
             batch = self._audit_ids[start : start + 500]
             placeholders = ",".join("?" for _ in batch)
@@ -287,6 +355,16 @@ class Store:
             audit_events=len(events),
             approvals=len(archive["approvals"]),
             calendar_snapshots=len(archive["calendar_snapshots"]),
+        )
+        emit(
+            "database_activity",
+            "INFO",
+            statements=self._statements,
+            durable_audit_rows=len(events) - len(self._scan_traces),
+            artifact_scan_traces=len(self._scan_traces),
+            bar_read_bytes=self._bar_bytes,
+            bar_write_bytes=self._bar_write_bytes,
+            intent_read_bytes=self._intent_bytes,
         )
         return fingerprint(events)
 

@@ -231,3 +231,37 @@ def test_completed_daily_sip_and_intraday_iex_requests(tmp_path):
         intraday_request = client.get_stock_bars.call_args.args[0]
         assert intraday_request.feed.value == "iex"
         assert intraday_request.end == now.replace(tzinfo=None)
+
+
+def test_intraday_reuses_history_with_rolling_cutoff_and_revisions(tmp_path):
+    from trading_bot.providers import encode_frame
+
+    settings = cfg(tmp_path, data_feed="iex")
+    store = Store(settings.state_path)
+    data = MarketData(Mock(), settings, store)
+    base = pd.DataFrame(
+        {"close": [1.0, 2.0, 3.0]},
+        index=pd.to_datetime([NOW - timedelta(days=7), NOW - timedelta(days=1), NOW], utc=True),
+    )
+
+    def refresh(minutes, values):
+        return pd.DataFrame(
+            {"close": values},
+            index=pd.to_datetime([NOW + timedelta(minutes=m) for m in minutes], utc=True),
+        )
+
+    data.bars = Mock(
+        side_effect=[{"ABC": refresh([0, 5], [4.0, 5.0])}, {"ABC": refresh([5, 10], [6.0, 7.0])}]
+    )
+    with store.writer():
+        store.put_bars("intraday:iex", "2026-11-10", {"ABC": encode_frame(base)})
+        first = data.intraday(["ABC"], NOW + timedelta(minutes=5))["ABC"]
+        assert first.close.tolist() == [2.0, 4.0, 5.0]
+        writes = []
+        store.db.set_trace_callback(writes.append)
+        second = data.intraday(["ABC"], NOW + timedelta(minutes=10))["ABC"]
+        assert second.close.tolist() == [2.0, 4.0, 6.0, 7.0]
+        changes = [sql for sql in writes if sql.startswith("INSERT INTO bar_cache")]
+        assert len(changes) == 1 and "intraday:iex:today" in changes[0]
+        assert data.bars.call_args.args[1] == NOW - timedelta(minutes=5)
+    store.close()

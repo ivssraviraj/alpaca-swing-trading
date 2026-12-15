@@ -113,3 +113,61 @@ def test_legacy_calendar_cache_is_refetched_without_inventing_provenance(tmp_pat
     service.http.get.assert_called_once()
     archive = json.loads((settings.reports_dir / "forward_archive.json").read_text())
     assert archive["calendar_snapshots"][0]["known_at"] == NOW.isoformat()
+
+
+def test_compact_reconciliation_and_full_submission_are_distinct(tmp_path):
+    store = Store(tmp_path / "state.db")
+    payload = {
+        "candidate": {"symbol": "ABC"},
+        "monitor_until": "later",
+        "ai_reason": "ok",
+        "events": [{"body": "x" * 10000}],
+        "news": [],
+        "approval": {"id": "1"},
+    }
+    with store.writer():
+        assert store.intent("abc", "ABC", payload)
+        assert store.intents(compact=True)[0]["payload"] == {
+            "candidate": {"symbol": "ABC"},
+            "monitor_until": "later",
+            "ai_reason": "ok",
+        }
+        assert store.submission_intent("abc")["payload"] == payload
+        assert store.submission_intent("missing") is None
+        store.mark_intent("abc", "filled")
+        assert store.intents(compact=True)[0]["state"] == "filled"
+    store.close()
+
+
+def test_bulk_checkpoint_reads_are_bounded_and_preserve_missing_keys(tmp_path):
+    store = Store(tmp_path / "state.db")
+    with store.writer():
+        store.put("0", {"qty": 1})
+        store.put("500", True)
+        queries = []
+        store.db.set_trace_callback(queries.append)
+        assert store.get_many([]) == {}
+        assert store.get_many([str(i) for i in range(501)] + ["0"]) == {
+            "0": {"qty": 1},
+            "500": True,
+        }
+        assert len(queries) == 2
+    store.close()
+
+
+def test_steady_reconcile_reads_intents_and_ledger_once_and_skips_unchanged_updates(tmp_path):
+    from .helpers import environment
+
+    e = environment(tmp_path)
+    with e.store.writer():
+        e.pipeline.run("paper-execute")
+        statements = []
+        e.store.db.set_trace_callback(statements.append)
+        assert e.broker.reconcile(NOW).safe
+        assert sum("FROM intents" in q for q in statements) == 1
+        assert sum("FROM audit WHERE kind='fill'" in q for q in statements) == 1
+        assert not any(q.startswith("UPDATE intents") for q in statements)
+        e.trading.exit("win")
+        assert e.broker.reconcile(NOW + timedelta(minutes=5)).safe
+        assert len(e.store.events("fill")) == 2
+    e.store.close()

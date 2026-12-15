@@ -94,6 +94,9 @@ class Reporter:
 
     @traced("reporting.fills")
     def fills(self):
+        if not self.cfg.alert_webhook_url.get_secret_value():
+            emit("notification_skipped", kind="fill", reason="destination_not_configured")
+            return
         for event in self.store.events("fill"):
             f = event["payload"]
             local_time = (
@@ -279,11 +282,21 @@ class Reporter:
 
     @traced("reporting.weekly")
     def weekly(self, now):
-        all_events = self.store.events()
-        recent = [e for e in all_events if e["at"] >= (now - timedelta(days=7)).isoformat()]
+        start = (now - timedelta(days=7)).isoformat()
+        counts = dict(
+            self.store.execute(
+                "SELECT kind, count(*) FROM audit WHERE at>=? GROUP BY kind", (start,)
+            ).fetchall()
+        )
+        fill_events = self.store.events("fill")
+        recent = [e for e in fill_events if e["at"] >= start]
+        for kind in counts:
+            if kind in {"ai_decision", "forward_markout"} or "failure" in kind:
+                recent.extend(self.store.events(kind, start=start))
+        recent.sort(key=lambda e: (e["at"], e["id"]))
         fills = [e["payload"] for e in recent if e["kind"] == "fill"]
         sells = [f for f in fills if f["side"] == "sell"]
-        snapshots = [e["payload"] for e in all_events if e["kind"] == "portfolio"]
+        snapshots = [e["payload"] for e in self.store.events("portfolio")]
         decisions = [e["payload"] for e in recent if e["kind"] == "ai_decision"]
         markouts = [e["payload"] for e in recent if e["kind"] == "forward_markout"]
         peak, drawdown = 0.0, 0.0
@@ -293,7 +306,7 @@ class Reporter:
             drawdown = max(drawdown, (peak - marked) / peak if peak else 0)
         cycles, closed = {}, []
         all_fills = sorted(
-            [e["payload"] for e in all_events if e["kind"] == "fill"],
+            [e["payload"] for e in fill_events],
             key=lambda f: (f["fill_time"], f["side"] != "buy"),
         )
         for f in all_fills:
@@ -328,7 +341,7 @@ class Reporter:
             "drawdown_snapshot_estimate": drawdown,
             "ai_decisions": dict(Counter(d["decision"]["decision"] for d in decisions)),
             "estimated_api_cost": sum(d.get("estimated_usd") or 0 for d in decisions),
-            "funnel": dict(Counter(e["kind"] for e in recent)),
+            "funnel": counts,
             "incidents": [e for e in recent if "failure" in e["kind"]],
             "missed_opportunities": {
                 "forward_price_markouts": markouts,

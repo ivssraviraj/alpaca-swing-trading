@@ -179,7 +179,10 @@ def test_zero_signal_run_explains_overlapping_failures_without_ai_or_orders(tmp_
     assert result["pattern_evaluated"] == result["pattern_matched_symbols"] == 1
     assert result["setup_pass_counts"]["breakout"] == 1
     assert e.ai_client.calls == 0 and not e.trading.submissions
-    detail = e.store.events("scan_diagnostic")[0]["payload"]
+    e.store.export(e.cfg.reports_dir)
+    rows = (e.cfg.reports_dir / "audit.jsonl").read_text().splitlines()
+    detail = next(r["payload"] for r in map(json.loads, rows) if r["kind"] == "scan_diagnostic")
+    assert not e.store.events("scan_diagnostic")
     assert detail["run_id"] == result["run_id"] == run
     assert detail["phase"] == "initial" and detail["as_of"] == NOW.isoformat()
     exported = json.loads((e.cfg.reports_dir / "scan_diagnostics.json").read_text())
@@ -231,7 +234,11 @@ def test_audit_payload_cannot_override_runtime_metadata(tmp_path, logger_state):
         r for r in read_runtime(settings.reports_dir) if r["event"] == "audit.scan_diagnostic"
     )
     assert row["run_id"] == run and row["level"] == "INFO"
-    assert store.events("scan_diagnostic")[0]["payload"]["run_id"] == run
+    store.export(settings.reports_dir)
+    assert (
+        json.loads((settings.reports_dir / "audit.jsonl").read_text())["payload"]["run_id"] == run
+    )
+    assert not store.events("scan_diagnostic")
     assert row["details"]["as_of"] == "observation"
     store.close()
 

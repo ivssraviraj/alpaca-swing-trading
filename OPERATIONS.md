@@ -288,3 +288,18 @@ Never point any command at a live endpoint; configuration rejects it.
 The default sector map uses the [iShares IVV holdings snapshot](https://www.ishares.com/us/products/239726/ishares-core-s-p-500-etf/latest-holdings.csv) dated December 1, 2026. Use `SECTOR_MAP_PATH` for broader coverage or a newer verified map.
 
 The bundled map also includes U.S. equities from the [iShares ITOT holdings snapshot](https://www.ishares.com/us/products/239724/ishares-core-s-p-total-us-stock-market-etf/latest-holdings.csv) dated November 30, 2026. IVV takes precedence on overlap. Funds without an explicit concentration classification stay in the shared UNKNOWN bucket. Do not assign a broad fund a single equity sector from its name or its largest holding.
+
+### Database traffic
+
+The runtime log emits `database_activity` at audit export. Compare similar warm
+scans using `intent_read_bytes`, `bar_read_bytes`, and `bar_write_bytes`. These
+count selected payloads only. Neon also meters other results and protocol
+traffic. The statement counter counts each bar upsert separately even when
+pipelined. Daily and intraday caches retain the existing feed and session
+boundaries. Intraday history and the current NY session use separate rows.
+
+Per-symbol `scan_diagnostic` debug records are retained in the run's
+`audit.jsonl` artifact and runtime log only. Download before artifact expiry.
+Historical traces remain in the database. Weekly funnel counts reflect durable
+events only. Signals, setup matches, rejections, fills, intents, risk decisions
+and reconciliation snapshots remain durable.

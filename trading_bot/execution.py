@@ -91,7 +91,7 @@ class Broker:
         return self.client.cancel_order_by_id(identifier)
 
     @traced("broker.order_history")
-    def orders(self):
+    def orders(self, intents=None):
         from alpaca.common.enums import Sort
 
         recent, until = [], None
@@ -123,7 +123,9 @@ class Broker:
         if len(opened) >= 500:
             raise ValueError("Open order page saturated; refuse ambiguous exposure")
         known = []
-        for intent in self.store.intents():
+        if intents is None:
+            intents = self.store.intents(compact=True)
+        for intent in intents:
             if intent["state"] not in TERMINAL:
                 order = self.by_client_id(intent["id"])
                 if order is not None:
@@ -135,18 +137,19 @@ class Broker:
         self.store.require_lock()
         account = read_call(self.client.get_account)
         positions = read_call(self.client.get_all_positions)
-        orders = self.orders()
+        intents = self.store.intents(compact=True)
+        orders = self.orders(intents)
         by_client = {str(o.client_order_id): o for o in orders}
         ownership, candidates, owned_ids = {}, {}, set()
         reasons = []
-        intents = self.store.intents()
         for intent in intents:
             order = by_client.get(intent["id"])
             if order is None:
                 if intent["state"] not in TERMINAL:
                     reasons.append("Unresolved submission " + intent["id"])
                 continue
-            self.store.mark_intent(intent["id"], text(order.status))
+            if intent["state"] != text(order.status):
+                self.store.mark_intent(intent["id"], text(order.status))
             group = flatten([order])
             owned_ids.update(str(o.id) for o in group)
             payload = intent["payload"]
@@ -158,9 +161,12 @@ class Broker:
                 ownership[str(o.id)] = (c, payload)
         # Cumulative fill deltas are processed BUY before SELL to preserve cost basis.
         owned = [o for o in orders if str(o.id) in owned_ids]
+        checkpoints = self.store.get_many(
+            "fill:" + str(o.id) for o in owned if float(o.filled_qty or 0) > 0
+        )
         for order in sorted(owned, key=lambda o: (text(o.side) != "buy", str(o.id))):
             c, payload = ownership[str(order.id)]
-            self.record_fill(order, c, payload, now)
+            self.record_fill(order, c, payload, now, checkpoints)
         owned_quantity = {}
         for o in owned:
             owned_quantity[o.symbol] = owned_quantity.get(o.symbol, 0) + (
@@ -168,7 +174,8 @@ class Broker:
             ) * float(o.filled_qty or 0)
         # Include old closed orders from durable fill checkpoints, not truncated history.
         ledger_qty = {}
-        for e in self.store.events("fill"):
+        fills = self.store.events("fill")
+        for e in fills:
             f = e["payload"]
             ledger_qty[f["symbol"]] = (
                 ledger_qty.get(f["symbol"], 0) + (1 if f["side"] == "buy" else -1) * f["quantity"]
@@ -296,7 +303,7 @@ class Broker:
                     risk += unfilled * (price - c.stop + price * 0.005) if c else unfilled * price
         if text(account.status) != "active" or account.trading_blocked or account.account_blocked:
             reasons.append("Account blocked/inactive")
-        realized = sum(e["payload"].get("realized_pnl", 0) or 0 for e in self.store.events("fill"))
+        realized = sum(e["payload"].get("realized_pnl", 0) or 0 for e in fills)
         unrealized = sum(float(p.unrealized_pl) for p in positions if p.symbol in quantities)
         equity = min(
             float(account.equity),
@@ -323,13 +330,13 @@ class Broker:
         return snapshot
 
     @traced("broker.record_fill")
-    def record_fill(self, order, candidate, payload, now):
+    def record_fill(self, order, candidate, payload, now, checkpoints):
         qty, avg = float(order.filled_qty or 0), float(order.filled_avg_price or 0)
         if qty <= 0:
             return
         if avg <= 0:
             raise ValueError("Confirmed fill has invalid price")
-        previous = self.store.get("fill:" + str(order.id), {"qty": 0.0, "notional": 0.0})
+        previous = checkpoints.get("fill:" + str(order.id), {"qty": 0.0, "notional": 0.0})
         if qty < previous["qty"]:
             raise ValueError("Broker fill quantity regressed")
         if qty == previous["qty"]:
@@ -554,7 +561,7 @@ class Broker:
     @traced("broker.submit_once")
     def submit_once(self, request, now):
         self.mutation_gate()
-        intent = next((i for i in self.store.intents() if i["id"] == request.client_order_id), None)
+        intent = self.store.submission_intent(request.client_order_id)
         if intent is None or intent["state"] != "RESERVED" or request.symbol != intent["symbol"]:
             raise ValueError("A fresh durable intent is required for submission")
         if text(request.side) == "buy":
@@ -682,7 +689,7 @@ class Broker:
         return self.reconcile(now)
 
     def cancel_expired_entries(self, now):
-        intents = {intent["id"]: intent["payload"] for intent in self.store.intents()}
+        intents = None
         for order in self.last_orders:
             if (
                 str(order.id) not in self.owned_ids
@@ -690,6 +697,8 @@ class Broker:
                 or not active(order)
             ):
                 continue
+            if intents is None:
+                intents = {i["id"]: i["payload"] for i in self.store.intents(compact=True)}
             payload = intents.get(str(order.client_order_id))
             if payload is None:
                 continue
@@ -889,7 +898,7 @@ class Broker:
                 return
             if any(
                 i["symbol"] == symbol and i["state"] in {"RESERVED", "AMBIGUOUS"}
-                for i in self.store.intents()
+                for i in self.store.intents(compact=True)
             ):
                 return
             if opened.astimezone(ZoneInfo(NY)).hour in {20, 21}:
@@ -970,7 +979,7 @@ class Broker:
                     str(
                         sum(
                             i["symbol"] == symbol and i["payload"].get("extended_exit", False)
-                            for i in self.store.intents()
+                            for i in self.store.intents(compact=True)
                         )
                     ),
                 ]
